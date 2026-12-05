@@ -106,6 +106,14 @@
   const onList = (pid) => { const e = state.list[pid]; return !!(e && !e.del && !e.done); };
   const qtyOf = (pid) => (onList(pid) ? state.list[pid].qty : (pending[pid] || 1));
 
+  // Gang zu einer bekannten Gruppe finden (Groß-/Kleinschreibung egal)
+  function catOfSub(sub, exceptPid) {
+    const s = String(sub || "").trim().toLowerCase();
+    if (!s) return null;
+    const hit = live(state.products).find(([id, p]) => id !== exceptPid && (p.sub || "").toLowerCase() === s);
+    return hit ? hit[1].cat : null;
+  }
+
   // Sortierreihenfolge einer Gruppe innerhalb eines Gangs: übernimmt die Position einer bestehenden Gruppe, sonst hängt sie hinten an.
   function soFor(cat, sub, exceptPid) {
     if (!sub) return 99;
@@ -297,12 +305,17 @@
     if (!name) return;
     const lower = name.toLowerCase();
     if (live(state.products).some(([, p]) => p.name.toLowerCase() === lower)) return;
-    const cat = $("#new-cat").value || OTHER;
     const sub = $("#new-sub").value.trim();
+    const cat = catOfSub(sub) || $("#new-cat").value || OTHER;
     state.products[uid()] = touch({ name, cat, sub, so: soFor(cat, sub), del: false });
     $("#new-name").value = "";
     $("#new-sub").value = "";
     commit();
+  });
+
+  $("#new-sub").addEventListener("input", (ev) => {
+    const c = catOfSub(ev.target.value);
+    if (c) $("#new-cat").value = c;
   });
 
   $("#clear-done").addEventListener("click", () => {
@@ -341,6 +354,8 @@
       p.so = soFor(p.cat, p.sub, t.dataset.id);
     } else if (t.matches("input[data-setsub]")) {
       p.sub = t.value.trim();
+      const c = catOfSub(p.sub, t.dataset.id);
+      if (c) p.cat = c;
       p.so = soFor(p.cat, p.sub, t.dataset.id);
     } else {
       return;

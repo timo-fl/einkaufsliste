@@ -45,3 +45,6 @@ nav button.active { color: var(--g); font-weight: 700; }
 .row.edit { flex-wrap: wrap; }
 .subin { flex: 1; min-width: 120px; }
 .row .qty button { padding: 4px 9px; }
+.row.edit .name { flex: 1 1 100%; white-space: normal; font-weight: 600; }
+.row.edit select, .row.edit .subin { flex: 1 1 140px; min-width: 0; }
+.row.edit .del { flex: none; }

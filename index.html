@@ -29,23 +29,28 @@
     <button id="clear-done" class="secondary">Erledigte entfernen</button>
   </section>
   <section id="view-std" class="hidden">
-    <div class="std-tools">
-      <input type="text" id="search" placeholder="Suchen …" autocomplete="off">
-      <button id="edit-toggle" class="secondary">Bearbeiten</button>
-    </div>
-    <form id="new-form" class="add hidden">
-      <input type="text" id="new-name" placeholder="Neuer Standardartikel" autocomplete="off" required>
-      <input type="text" id="new-sub" list="subs" placeholder="Gruppe, z. B. Käse" autocomplete="off">
+    <input type="text" id="search" class="search" placeholder="Suchen …" autocomplete="off">
+    <div id="catalog"></div>
+  </section>
+  <section id="view-manage" class="hidden">
+    <h2>Neuer Standardartikel</h2>
+    <form id="new-form" class="add">
+      <input type="text" id="new-name" placeholder="Name, z. B. Birnen" autocomplete="off" required>
+      <input type="text" id="new-sub" list="subs" placeholder="Gruppe (wird erkannt)" autocomplete="off">
       <select id="new-cat"></select>
       <button type="submit">+</button>
     </form>
     <datalist id="subs"></datalist>
-    <div id="catalog"></div>
+    <details class="manage">
+      <summary>Bestehende Artikel bearbeiten</summary>
+      <div id="manage-catalog"></div>
+    </details>
   </section>
 </main>
 <nav>
   <button data-view="view-list" class="active">Liste</button>
   <button data-view="view-std">Standard</button>
+  <button data-view="view-manage">Neu</button>
 </nav>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="config.js"></script>

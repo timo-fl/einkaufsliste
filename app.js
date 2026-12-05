@@ -49,6 +49,51 @@
   const OTHER = "c" + (SEED.length - 1);
   const cmp = (a, b) => String(a).localeCompare(String(b), "de");
 
+  // ---------- Wörterbuch: erkennt Gruppe und Gang anhand des Artikelnamens ----------
+  // Schlüssel sind kleingeschrieben und ohne Umlaute. Singular und Plural werden zusätzlich erkannt.
+  const THES = [
+    ["Obst & Gemüse", "Obst", "apfel banane birne zitrone limette orange mandarine clementine avocado beere erdbeere himbeere heidelbeere kirsche traube weintraube pflaume pfirsich mango ananas kiwi melone nektarine granatapfel"],
+    ["Obst & Gemüse", "Gemüse", "tomate gurke paprika zucchini mohre mohren karotte salat champignon pilz kartoffel brokkoli blumenkohl kohl kohlrabi lauch aubergine radieschen"],
+    ["Obst & Gemüse", "Zwiebeln & Co", "zwiebel knoblauch ingwer schalotte lauchzwiebel"],
+    ["Obst & Gemüse", "Kräuter", "petersilie basilikum schnittlauch dill minze koriander rosmarin thymian"],
+    ["Brot & Backwaren", "Brot", "brot vollkornbrot toast mischbrot baguette roggenbrot"],
+    ["Brot & Backwaren", "Gebäck", "brotchen croissant laugenbrezel brezel wrap tortilla fladenbrot muffin"],
+    ["Kühlregal", "Milch & Milchersatz", "milch hafermilch sojamilch mandelmilch sahne schmand joghurt quark kefir buttermilch"],
+    ["Kühlregal", "Käse", "kase gouda emmentaler mozzarella feta parmesan frischkase camembert brie cheddar gorgonzola"],
+    ["Kühlregal", "Aufschnitt", "schinken aufschnitt salami wurst bresaola"],
+    ["Kühlregal", "Eier & Butter", "ei eier butter margarine"],
+    ["Kühlregal", "Dips & Tofu", "hummus tofu dip guacamole"],
+    ["Tiefkühl", "Gemüse", "erbse spinat"],
+    ["Tiefkühl", "Fertiges", "pommes pizza lasagne"],
+    ["Tiefkühl", "Eis & Beeren", "eis"],
+    ["Getränke", "Wasser & Saft", "wasser mineralwasser saft orangensaft apfelsaft cola limonade sprudel schorle"],
+    ["Getränke", "Heißgetränke", "kaffee tee kakao"],
+    ["Getränke", "Alkohol", "bier wein sekt prosecco schnaps"],
+    ["Nudeln, Reis & Konserven", "Nudeln & Reis", "nudel spaghetti penne fusilli reis linse couscous bulgur"],
+    ["Nudeln, Reis & Konserven", "Konserven", "dosentomate kidneybohne bohne mais tomatenmark kichererbse"],
+    ["Nudeln, Reis & Konserven", "Backen", "mehl zucker backpulver hefe semmelbrosel haferflocken vanillezucker puderzucker"],
+    ["Öl, Gewürze & Saucen", "Öle & Essig", "ol olivenol sonnenblumenol rapsol essig balsamico"],
+    ["Öl, Gewürze & Saucen", "Gewürze", "salz pfeffer paprikapulver curry zimt oregano muskat kreuzkummel chili"],
+    ["Öl, Gewürze & Saucen", "Saucen", "ketchup senf sojasauce pesto gemusebruhe bruhe mayo mayonnaise sriracha"],
+    ["Frühstück & Süßes", "Frühstück", "musli marmelade honig nutella aufstrich"],
+    ["Frühstück & Süßes", "Snacks", "keks kekse schokolade chips nuss nusse gummibarchen"],
+  ];
+  const norm = (s) => String(s).toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss");
+  const WORDS = new Map();
+  for (const [cat, sub, words] of THES) {
+    for (const w of words.split(" ")) if (!WORDS.has(w)) WORDS.set(w, { cat, sub });
+  }
+  // Gibt { sub, cat } zurück, wenn ein Wort des Namens bekannt ist, sonst null.
+  function suggest(name) {
+    for (const t of norm(name).split(/[\s\-&(),\/]+/).filter(Boolean)) {
+      for (const c of [t, t.slice(0, -1), t.slice(0, -2)]) {
+        const hit = WORDS.get(c);
+        if (hit) return { sub: hit.sub, cat: "c" + SEED.findIndex(([n]) => n === hit.cat) };
+      }
+    }
+    return null;
+  }
+
   function seedState() {
     const s = { v: 2, cats: {}, products: {}, list: {} };
     let n = 0;
@@ -88,7 +133,6 @@
   }
 
   let state = load();
-  let editMode = false;
   let query = "";
   const pending = {}; // Menge im Standard-Tab, bevor ein Artikel auf die Liste kommt (nur auf diesem Gerät)
 
@@ -147,7 +191,8 @@
 
   function render() {
     renderList();
-    renderCatalog();
+    renderPick();
+    renderManage();
     renderSubs();
     const fill = (el) => { const cur = el.value || OTHER; el.innerHTML = catOptions(cur); el.value = cur; };
     fill($("#add-cat"));
@@ -204,26 +249,31 @@
       <button class="del" data-act="delprod" aria-label="Löschen">✕</button></div>`;
   }
 
-  function renderCatalog() {
-    const q = query.trim().toLowerCase();
+  // Ein Katalog mit Gängen und Gruppen. mode "pick": Auswahl für die Liste (mit Suche). mode "manage": Bearbeiten.
+  function catalogHtml(mode) {
+    const q = mode === "pick" ? query.trim().toLowerCase() : "";
     const cats = sortedCats();
     let html = "";
     cats.forEach(([cid, cat], idx) => {
       const items = live(state.products)
         .filter(([, p]) => p.cat === cid && (!q || p.name.toLowerCase().includes(q)))
         .sort((a, b) => a[1].so - b[1].so || cmp(a[1].sub, b[1].sub) || cmp(a[1].name, b[1].name));
-      if (!items.length && !editMode) return;
-      html += `<div class="cathead"><h2>${esc(cat.name)}</h2>${editMode
+      if (!items.length && mode === "pick") return;
+      const move = mode === "manage"
         ? `<span class="move"><button data-act="up" data-cat="${cid}"${idx === 0 ? " disabled" : ""}>▲</button> <button data-act="down" data-cat="${cid}"${idx === cats.length - 1 ? " disabled" : ""}>▼</button></span>`
-        : ""}</div>`;
+        : "";
+      html += `<div class="cathead"><h2>${esc(cat.name)}</h2>${move}</div>`;
       let last = null;
       for (const [pid, p] of items) {
         if (p.sub !== last) { if (p.sub) html += `<div class="sub">${esc(p.sub)}</div>`; last = p.sub; }
-        html += editMode ? editRow(pid, p) : pickRow(pid, p);
+        html += mode === "pick" ? pickRow(pid, p) : editRow(pid, p);
       }
     });
-    $("#catalog").innerHTML = html || `<p class="empty">Keine Artikel gefunden.</p>`;
+    return html || `<p class="empty">Keine Artikel gefunden.</p>`;
   }
+
+  function renderPick() { $("#catalog").innerHTML = catalogHtml("pick"); }
+  function renderManage() { $("#manage-catalog").innerHTML = catalogHtml("manage"); }
 
   // ---------- Aktionen ----------
   function listAct(id, act) {
@@ -257,7 +307,7 @@
       commit();
     } else {
       pending[pid] = Math.max(1, (pending[pid] || 1) + d);
-      renderCatalog();
+      renderPick();
     }
   }
 
@@ -272,31 +322,70 @@
     commit();
   }
 
+  function onCatalogClick(ev) {
+    const b = ev.target.closest("[data-act]");
+    if (!b || b.disabled) return;
+    const act = b.dataset.act;
+    if (act === "up" || act === "down") return moveCat(b.dataset.cat, act === "up" ? -1 : 1);
+    const row = b.closest(".row");
+    const pid = row && row.dataset.id;
+    if (!pid) return;
+    if (act === "pick") pickProduct(pid);
+    if (act === "qminus") bumpQty(pid, -1);
+    if (act === "qplus") bumpQty(pid, 1);
+    if (act === "delprod" && state.products[pid]) { touch(state.products[pid]).del = true; commit(); }
+  }
+
+  // ---------- Formulare ----------
   $("#add-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const name = $("#add-name").value.trim();
     if (!name) return;
     const qty = Math.max(1, parseInt($("#add-qty").value, 10) || 1);
-    const selCat = $("#add-cat").value || OTHER;
     const lower = name.toLowerCase();
     const dup = live(state.list).find(([, v]) => !v.done && v.name.toLowerCase() === lower);
     const product = live(state.products).find(([, p]) => p.name.toLowerCase() === lower);
+    const s = product ? null : suggest(name);
     if (dup) {
       dup[1].qty += qty;
       touch(dup[1]);
     } else if ($("#add-std").checked || product) {
       // Bekannter Standardartikel: immer denselben Eintrag nutzen, damit nichts doppelt auf der Liste landet.
       const pid = product ? product[0] : uid();
-      if (!product) state.products[pid] = touch({ name, cat: selCat, sub: "", so: 99, del: false });
+      if (!product) {
+        const cat = s ? s.cat : ($("#add-cat").value || OTHER);
+        const sub = s ? s.sub : "";
+        state.products[pid] = touch({ name, cat, sub, so: soFor(cat, sub), del: false });
+      }
       const p = state.products[pid];
       state.list[pid] = touch({ name: p.name, cat: p.cat, sub: p.sub, qty, done: false, del: false });
     } else {
-      state.list[uid()] = touch({ name, cat: selCat, sub: "", qty, done: false, del: false });
+      const cat = s ? s.cat : ($("#add-cat").value || OTHER);
+      state.list[uid()] = touch({ name, cat, sub: s ? s.sub : "", qty, done: false, del: false });
     }
     $("#add-name").value = "";
     $("#add-qty").value = "1";
     $("#add-std").checked = false;
     commit();
+  });
+
+  let autoSub = "";
+  $("#new-name").addEventListener("input", (ev) => {
+    const s = suggest(ev.target.value);
+    const subEl = $("#new-sub");
+    if (s && (subEl.value === "" || subEl.value === autoSub)) {
+      subEl.value = s.sub;
+      autoSub = s.sub;
+      $("#new-cat").value = s.cat;
+    } else if (!s && subEl.value === autoSub) {
+      subEl.value = "";
+      autoSub = "";
+    }
+  });
+
+  $("#new-sub").addEventListener("input", (ev) => {
+    const c = catOfSub(ev.target.value);
+    if (c) $("#new-cat").value = c;
   });
 
   $("#new-form").addEventListener("submit", (ev) => {
@@ -305,17 +394,15 @@
     if (!name) return;
     const lower = name.toLowerCase();
     if (live(state.products).some(([, p]) => p.name.toLowerCase() === lower)) return;
-    const sub = $("#new-sub").value.trim();
-    const cat = catOfSub(sub) || $("#new-cat").value || OTHER;
+    const typed = $("#new-sub").value.trim();
+    const s = typed ? null : suggest(name);
+    const sub = typed || (s ? s.sub : "");
+    const cat = catOfSub(sub) || (s ? s.cat : null) || $("#new-cat").value || OTHER;
     state.products[uid()] = touch({ name, cat, sub, so: soFor(cat, sub), del: false });
     $("#new-name").value = "";
     $("#new-sub").value = "";
+    autoSub = "";
     commit();
-  });
-
-  $("#new-sub").addEventListener("input", (ev) => {
-    const c = catOfSub(ev.target.value);
-    if (c) $("#new-cat").value = c;
   });
 
   $("#clear-done").addEventListener("click", () => {
@@ -331,21 +418,10 @@
     listAct(b.closest(".row").dataset.id, b.dataset.act);
   });
 
-  $("#catalog").addEventListener("click", (ev) => {
-    const b = ev.target.closest("[data-act]");
-    if (!b || b.disabled) return;
-    const act = b.dataset.act;
-    if (act === "up" || act === "down") return moveCat(b.dataset.cat, act === "up" ? -1 : 1);
-    const row = b.closest(".row");
-    const pid = row && row.dataset.id;
-    if (!pid) return;
-    if (act === "pick") pickProduct(pid);
-    if (act === "qminus") bumpQty(pid, -1);
-    if (act === "qplus") bumpQty(pid, 1);
-    if (act === "delprod" && state.products[pid]) { touch(state.products[pid]).del = true; commit(); }
-  });
+  $("#catalog").addEventListener("click", onCatalogClick);
+  $("#manage-catalog").addEventListener("click", onCatalogClick);
 
-  $("#catalog").addEventListener("change", (ev) => {
+  $("#manage-catalog").addEventListener("change", (ev) => {
     const t = ev.target;
     const p = t.dataset && state.products[t.dataset.id];
     if (!p) return;
@@ -364,14 +440,7 @@
     commit();
   });
 
-  $("#search").addEventListener("input", (ev) => { query = ev.target.value; renderCatalog(); });
-
-  $("#edit-toggle").addEventListener("click", () => {
-    editMode = !editMode;
-    $("#edit-toggle").textContent = editMode ? "Fertig" : "Bearbeiten";
-    $("#new-form").classList.toggle("hidden", !editMode);
-    renderCatalog();
-  });
+  $("#search").addEventListener("input", (ev) => { query = ev.target.value; renderPick(); });
 
   document.querySelectorAll("nav button").forEach((btn) => {
     btn.addEventListener("click", () => {

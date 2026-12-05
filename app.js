@@ -276,14 +276,14 @@
     if (dup) {
       dup[1].qty += qty;
       touch(dup[1]);
-    } else if ($("#add-std").checked) {
+    } else if ($("#add-std").checked || product) {
+      // Bekannter Standardartikel: immer denselben Eintrag nutzen, damit nichts doppelt auf der Liste landet.
       const pid = product ? product[0] : uid();
       if (!product) state.products[pid] = touch({ name, cat: selCat, sub: "", so: 99, del: false });
       const p = state.products[pid];
       state.list[pid] = touch({ name: p.name, cat: p.cat, sub: p.sub, qty, done: false, del: false });
     } else {
-      const p = product ? product[1] : null;
-      state.list[uid()] = touch({ name, cat: p ? p.cat : selCat, sub: p ? p.sub : "", qty, done: false, del: false });
+      state.list[uid()] = touch({ name, cat: selCat, sub: "", qty, done: false, del: false });
     }
     $("#add-name").value = "";
     $("#add-qty").value = "1";

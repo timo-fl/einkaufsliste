@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2e7d32">
+<title>Einkaufsliste</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Einkauf</h1>
+  <span id="status" class="status off">lokal</span>
+  <button id="signin" class="hidden">Mit Google verbinden</button>
+</header>
+<main>
+  <section id="view-list">
+    <form id="add-form" class="add">
+      <input type="text" id="add-name" placeholder="Artikel hinzufügen …" autocomplete="off" required>
+      <select id="add-cat"></select>
+      <label class="std"><input type="checkbox" id="add-std"> Standard</label>
+      <button type="submit">+</button>
+    </form>
+    <div id="list"></div>
+    <button id="clear-done" class="secondary">Erledigte entfernen</button>
+  </section>
+  <section id="view-std" class="hidden">
+    <div class="std-tools">
+      <input type="text" id="search" placeholder="Suchen …" autocomplete="off">
+      <button id="edit-toggle" class="secondary">Bearbeiten</button>
+    </div>
+    <form id="new-form" class="add hidden">
+      <input type="text" id="new-name" placeholder="Neuer Standardartikel" autocomplete="off" required>
+      <select id="new-cat"></select>
+      <button type="submit">+</button>
+    </form>
+    <div id="catalog"></div>
+  </section>
+</main>
+<nav>
+  <button data-view="view-list" class="active">Liste</button>
+  <button data-view="view-std">Standard</button>
+</nav>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

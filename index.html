@@ -20,6 +20,7 @@
   <section id="view-list">
     <form id="add-form" class="add">
       <input type="text" id="add-name" placeholder="Artikel hinzufügen …" autocomplete="off" required>
+      <input type="number" id="add-qty" value="1" min="1" inputmode="numeric" class="qty-in" aria-label="Menge">
       <select id="add-cat"></select>
       <label class="std"><input type="checkbox" id="add-std"> Standard</label>
       <button type="submit">+</button>
@@ -34,9 +35,11 @@
     </div>
     <form id="new-form" class="add hidden">
       <input type="text" id="new-name" placeholder="Neuer Standardartikel" autocomplete="off" required>
+      <input type="text" id="new-sub" list="subs" placeholder="Gruppe, z. B. Käse" autocomplete="off">
       <select id="new-cat"></select>
       <button type="submit">+</button>
     </form>
+    <datalist id="subs"></datalist>
     <div id="catalog"></div>
   </section>
 </main>

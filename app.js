@@ -1,33 +1,88 @@
 (function () {
   "use strict";
   const KEY = "einkauf.v1";
-  // Startliste. Feste IDs (c0, p0-1 …), damit beide Geräte beim Start dieselben Einträge erzeugen.
+  // Gänge mit Gruppen. Eine Gruppe bündelt verwandte Artikel (z. B. alle Käse) innerhalb eines Gangs.
   const SEED = [
-    ["Obst & Gemüse", ["Bananen", "Äpfel", "Zitronen", "Tomaten", "Gurken", "Paprika", "Zwiebeln", "Knoblauch", "Kartoffeln", "Möhren", "Salat", "Champignons", "Zucchini", "Beeren", "Avocado", "Ingwer", "Petersilie"]],
-    ["Brot & Backwaren", ["Brötchen", "Vollkornbrot", "Toastbrot", "Laugenbrezeln", "Croissants", "Wraps"]],
-    ["Kühlregal", ["Milch", "Butter", "Joghurt", "Sahne", "Eier", "Gouda", "Frischkäse", "Schinken", "Aufschnitt", "Tofu", "Hummus", "Quark", "Mozzarella", "Hafermilch"]],
-    ["Tiefkühl", ["Erbsen", "Pommes", "Gemüse-Mix", "Pizza", "Eis", "Spinat", "Beeren (TK)"]],
-    ["Getränke", ["Mineralwasser", "Saft", "Kaffee", "Tee", "Bier", "Wein", "Cola"]],
-    ["Nudeln, Reis & Konserven", ["Nudeln", "Reis", "Dosentomaten", "Kidneybohnen", "Mais (Dose)", "Linsen", "Haferflocken", "Mehl", "Zucker", "Backpulver", "Semmelbrösel"]],
-    ["Öl, Gewürze & Saucen", ["Olivenöl", "Sonnenblumenöl", "Essig", "Salz", "Pfeffer", "Paprikapulver", "Curry", "Ketchup", "Senf", "Sojasauce", "Pesto", "Gemüsebrühe"]],
-    ["Frühstück & Süßes", ["Müsli", "Marmelade", "Honig", "Nutella", "Kekse", "Schokolade", "Chips", "Nüsse"]],
+    ["Obst & Gemüse", [
+      ["Obst", ["Bananen", "Äpfel", "Zitronen", "Avocado", "Beeren"]],
+      ["Gemüse", ["Tomaten", "Gurken", "Paprika", "Zucchini", "Möhren", "Salat", "Champignons", "Kartoffeln"]],
+      ["Zwiebeln & Co", ["Zwiebeln", "Knoblauch", "Ingwer"]],
+      ["Kräuter", ["Petersilie"]],
+    ]],
+    ["Brot & Backwaren", [
+      ["Brot", ["Vollkornbrot", "Toastbrot"]],
+      ["Gebäck", ["Brötchen", "Croissants", "Laugenbrezeln", "Wraps"]],
+    ]],
+    ["Kühlregal", [
+      ["Milch & Milchersatz", ["Milch", "Hafermilch", "Sahne", "Joghurt", "Quark"]],
+      ["Käse", ["Gouda", "Mozzarella", "Frischkäse"]],
+      ["Aufschnitt", ["Schinken", "Aufschnitt"]],
+      ["Eier & Butter", ["Eier", "Butter"]],
+      ["Dips & Tofu", ["Hummus", "Tofu"]],
+    ]],
+    ["Tiefkühl", [
+      ["Gemüse", ["Erbsen", "Gemüse-Mix", "Spinat"]],
+      ["Fertiges", ["Pommes", "Pizza"]],
+      ["Eis & Beeren", ["Eis", "Beeren (TK)"]],
+    ]],
+    ["Getränke", [
+      ["Wasser & Saft", ["Mineralwasser", "Saft", "Cola"]],
+      ["Heißgetränke", ["Kaffee", "Tee"]],
+      ["Alkohol", ["Bier", "Wein"]],
+    ]],
+    ["Nudeln, Reis & Konserven", [
+      ["Nudeln & Reis", ["Nudeln", "Reis", "Linsen"]],
+      ["Konserven", ["Dosentomaten", "Kidneybohnen", "Mais (Dose)"]],
+      ["Backen", ["Mehl", "Zucker", "Backpulver", "Semmelbrösel", "Haferflocken"]],
+    ]],
+    ["Öl, Gewürze & Saucen", [
+      ["Öle & Essig", ["Olivenöl", "Sonnenblumenöl", "Essig"]],
+      ["Gewürze", ["Salz", "Pfeffer", "Paprikapulver", "Curry"]],
+      ["Saucen", ["Ketchup", "Senf", "Sojasauce", "Pesto", "Gemüsebrühe"]],
+    ]],
+    ["Frühstück & Süßes", [
+      ["Frühstück", ["Müsli", "Marmelade", "Honig", "Nutella"]],
+      ["Snacks", ["Kekse", "Schokolade", "Chips", "Nüsse"]],
+    ]],
     ["Sonstiges", []],
   ];
   const OTHER = "c" + (SEED.length - 1);
+  const cmp = (a, b) => String(a).localeCompare(String(b), "de");
 
   function seedState() {
-    const s = { v: 1, cats: {}, products: {}, list: {} };
-    SEED.forEach(([name, items], ci) => {
+    const s = { v: 2, cats: {}, products: {}, list: {} };
+    let n = 0;
+    SEED.forEach(([name, subs], ci) => {
       s.cats["c" + ci] = { name, order: ci, u: 0 };
-      items.forEach((p, pi) => { s.products["p" + ci + "-" + pi] = { name: p, cat: "c" + ci, u: 0, del: false }; });
+      subs.forEach(([sub, items], si) => {
+        items.forEach((item) => {
+          s.products["p" + n++] = { name: item, cat: "c" + ci, sub, so: si, u: 0, del: false };
+        });
+      });
     });
+    return s;
+  }
+
+  // Ältere Stände ohne Gruppen bekommen die Gruppe aus der Startliste.
+  function migrate(s) {
+    const seed = {};
+    Object.values(seedState().products).forEach((p) => { seed[p.name.toLowerCase()] = p; });
+    for (const p of Object.values(s.products)) {
+      if (p.sub === undefined) {
+        const m = seed[p.name.toLowerCase()];
+        const same = m && m.cat === p.cat;
+        p.sub = same ? m.sub : "";
+        p.so = same ? m.so : 99;
+      }
+      if (p.so === undefined) p.so = 99;
+    }
     return s;
   }
 
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.cats) return s;
+      if (s && s.cats) return migrate(s);
     } catch (e) {}
     return seedState();
   }
@@ -35,6 +90,7 @@
   let state = load();
   let editMode = false;
   let query = "";
+  const pending = {}; // Menge im Standard-Tab, bevor ein Artikel auf die Liste kommt (nur auf diesem Gerät)
 
   // ---------- Hilfsfunktionen ----------
   const $ = (s) => document.querySelector(s);
@@ -42,12 +98,24 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const live = (m) => Object.entries(m).filter(([, v]) => !v.del);
   const sortedCats = () => live(state.cats).sort((a, b) => a[1].order - b[1].order);
-  const byName = (a, b) => a[1].name.localeCompare(b[1].name, "de");
   const touch = (o) => { o.u = Date.now(); return o; };
   const catOptions = (cur) => sortedCats().map(([id, c]) => `<option value="${id}"${id === cur ? " selected" : ""}>${esc(c.name)}</option>`).join("");
   const clock = () => new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   const canon = (o) => JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v)
     ? Object.keys(v).sort().reduce((r, key) => { r[key] = v[key]; return r; }, {}) : v));
+  const onList = (pid) => { const e = state.list[pid]; return !!(e && !e.del && !e.done); };
+  const qtyOf = (pid) => (onList(pid) ? state.list[pid].qty : (pending[pid] || 1));
+
+  // Sortierreihenfolge einer Gruppe innerhalb eines Gangs: übernimmt die Position einer bestehenden Gruppe, sonst hängt sie hinten an.
+  function soFor(cat, sub, exceptPid) {
+    if (!sub) return 99;
+    const hit = live(state.products).find(([id, p]) => id !== exceptPid && p.cat === cat && p.sub === sub);
+    if (hit) return hit[1].so;
+    const max = live(state.products)
+      .filter(([, p]) => p.cat === cat && p.so < 99)
+      .reduce((m, [, p]) => Math.max(m, p.so), -1);
+    return max + 1;
+  }
 
   // ---------- Zusammenführen (pro Eintrag gewinnt der neuere Stand) ----------
   function mergeMap(x = {}, y = {}) {
@@ -58,7 +126,7 @@
     }
     return out;
   }
-  const merge = (a, b) => ({ v: 1, cats: mergeMap(a.cats, b.cats), products: mergeMap(a.products, b.products), list: mergeMap(a.list, b.list) });
+  const merge = (a, b) => ({ v: 2, cats: mergeMap(a.cats, b.cats), products: mergeMap(a.products, b.products), list: mergeMap(a.list, b.list) });
 
   // ---------- Speichern & Anzeigen ----------
   function persist() { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -72,55 +140,79 @@
   function render() {
     renderList();
     renderCatalog();
+    renderSubs();
     const fill = (el) => { const cur = el.value || OTHER; el.innerHTML = catOptions(cur); el.value = cur; };
     fill($("#add-cat"));
     fill($("#new-cat"));
   }
 
+  function renderSubs() {
+    const subs = [...new Set(live(state.products).map(([, p]) => p.sub).filter(Boolean))].sort(cmp);
+    $("#subs").innerHTML = subs.map((s) => `<option value="${esc(s)}">`).join("");
+  }
+
+  function listRow(id, v) {
+    return `
+      <div class="row${v.done ? " done" : ""}" data-id="${id}">
+        <button class="check" data-act="toggle" aria-label="Erledigt">${v.done ? "✓" : ""}</button>
+        <span class="name">${esc(v.name)}</span>
+        <span class="qty"><button data-act="minus" aria-label="Weniger">−</button><b>${v.qty}</b><button data-act="plus" aria-label="Mehr">+</button></span>
+        <button class="del" data-act="remove" aria-label="Entfernen">✕</button>
+      </div>`;
+  }
+
   function renderList() {
-    const items = live(state.list);
+    const rows = live(state.list).map(([id, e]) => {
+      const p = state.products[id];
+      return { id, e, cat: p ? p.cat : e.cat, sub: p ? p.sub : (e.sub || ""), so: p ? p.so : 99 };
+    });
     let html = "";
     for (const [cid, cat] of sortedCats()) {
-      const rows = items
-        .filter(([, v]) => v.cat === cid)
-        .sort((a, b) => (a[1].done - b[1].done) || byName(a, b));
-      if (!rows.length) continue;
+      const items = rows
+        .filter((r) => r.cat === cid)
+        .sort((a, b) => a.so - b.so || cmp(a.sub, b.sub) || (a.e.done - b.e.done) || cmp(a.e.name, b.e.name));
+      if (!items.length) continue;
       html += `<h2>${esc(cat.name)}</h2>`;
-      html += rows.map(([id, v]) => `
-        <div class="row${v.done ? " done" : ""}" data-id="${id}">
-          <button class="check" data-act="toggle" aria-label="Erledigt">${v.done ? "✓" : ""}</button>
-          <span class="name">${esc(v.name)}</span>
-          <span class="qty"><button data-act="minus" aria-label="Weniger">−</button><b>${v.qty}</b><button data-act="plus" aria-label="Mehr">+</button></span>
-          <button class="del" data-act="remove" aria-label="Entfernen">✕</button>
-        </div>`).join("");
+      let last = null;
+      for (const r of items) {
+        if (r.sub !== last) { if (r.sub) html += `<div class="sub">${esc(r.sub)}</div>`; last = r.sub; }
+        html += listRow(r.id, r.e);
+      }
     }
     $("#list").innerHTML = html || `<p class="empty">Die Liste ist leer. Tipp auf „Standard“, um Artikel hinzuzufügen.</p>`;
+  }
+
+  function pickRow(pid, p) {
+    const on = onList(pid);
+    return `<div class="row${on ? " on" : ""}" data-id="${pid}"><span class="name">${esc(p.name)}</span>
+      <span class="qty"><button data-act="qminus" aria-label="Weniger">−</button><b>${qtyOf(pid)}</b><button data-act="qplus" aria-label="Mehr">+</button></span>
+      <button class="pick" data-act="pick">${on ? "✓ Liste" : "+ Liste"}</button></div>`;
+  }
+
+  function editRow(pid, p) {
+    return `<div class="row edit" data-id="${pid}"><span class="name">${esc(p.name)}</span>
+      <select data-setcat data-id="${pid}" aria-label="Gang">${catOptions(p.cat)}</select>
+      <input type="text" class="subin" list="subs" data-setsub data-id="${pid}" value="${esc(p.sub || "")}" placeholder="Gruppe" aria-label="Gruppe">
+      <button class="del" data-act="delprod" aria-label="Löschen">✕</button></div>`;
   }
 
   function renderCatalog() {
     const q = query.trim().toLowerCase();
     const cats = sortedCats();
-    const products = live(state.products);
     let html = "";
     cats.forEach(([cid, cat], idx) => {
-      const rows = products
+      const items = live(state.products)
         .filter(([, p]) => p.cat === cid && (!q || p.name.toLowerCase().includes(q)))
-        .sort(byName);
-      if (!rows.length && !editMode) return;
+        .sort((a, b) => a[1].so - b[1].so || cmp(a[1].sub, b[1].sub) || cmp(a[1].name, b[1].name));
+      if (!items.length && !editMode) return;
       html += `<div class="cathead"><h2>${esc(cat.name)}</h2>${editMode
         ? `<span class="move"><button data-act="up" data-cat="${cid}"${idx === 0 ? " disabled" : ""}>▲</button> <button data-act="down" data-cat="${cid}"${idx === cats.length - 1 ? " disabled" : ""}>▼</button></span>`
         : ""}</div>`;
-      html += rows.map(([pid, p]) => {
-        if (editMode) {
-          return `<div class="row" data-id="${pid}"><span class="name">${esc(p.name)}</span>
-            <select data-setcat data-id="${pid}">${catOptions(p.cat)}</select>
-            <button class="del" data-act="delprod" aria-label="Löschen">✕</button></div>`;
-        }
-        const e = state.list[pid];
-        const on = !!(e && !e.del && !e.done);
-        return `<div class="row${on ? " on" : ""}" data-id="${pid}"><span class="name">${esc(p.name)}</span>
-          <button class="pick" data-act="pick">${on ? "✓ auf Liste" : "+"}</button></div>`;
-      }).join("");
+      let last = null;
+      for (const [pid, p] of items) {
+        if (p.sub !== last) { if (p.sub) html += `<div class="sub">${esc(p.sub)}</div>`; last = p.sub; }
+        html += editMode ? editRow(pid, p) : pickRow(pid, p);
+      }
     });
     $("#catalog").innerHTML = html || `<p class="empty">Keine Artikel gefunden.</p>`;
   }
@@ -140,10 +232,25 @@
   function pickProduct(pid) {
     const p = state.products[pid];
     if (!p) return;
-    const e = state.list[pid];
-    if (e && !e.del && !e.done) touch(e).del = true;
-    else state.list[pid] = touch({ name: p.name, cat: p.cat, qty: 1, done: false, del: false });
+    if (onList(pid)) {
+      touch(state.list[pid]).del = true;
+    } else {
+      state.list[pid] = touch({ name: p.name, cat: p.cat, sub: p.sub, qty: pending[pid] || 1, done: false, del: false });
+      delete pending[pid];
+    }
     commit();
+  }
+
+  function bumpQty(pid, d) {
+    if (onList(pid)) {
+      const e = state.list[pid];
+      e.qty = Math.max(1, e.qty + d);
+      touch(e);
+      commit();
+    } else {
+      pending[pid] = Math.max(1, (pending[pid] || 1) + d);
+      renderCatalog();
+    }
   }
 
   function moveCat(cid, dir) {
@@ -161,20 +268,25 @@
     ev.preventDefault();
     const name = $("#add-name").value.trim();
     if (!name) return;
-    const cat = $("#add-cat").value || OTHER;
-    const dup = live(state.list).find(([, v]) => !v.done && v.name.toLowerCase() === name.toLowerCase());
+    const qty = Math.max(1, parseInt($("#add-qty").value, 10) || 1);
+    const selCat = $("#add-cat").value || OTHER;
+    const lower = name.toLowerCase();
+    const dup = live(state.list).find(([, v]) => !v.done && v.name.toLowerCase() === lower);
+    const product = live(state.products).find(([, p]) => p.name.toLowerCase() === lower);
     if (dup) {
-      dup[1].qty += 1;
+      dup[1].qty += qty;
       touch(dup[1]);
     } else if ($("#add-std").checked) {
-      const existing = live(state.products).find(([, p]) => p.name.toLowerCase() === name.toLowerCase());
-      const pid = existing ? existing[0] : uid();
-      if (!existing) state.products[pid] = touch({ name, cat, del: false });
-      state.list[pid] = touch({ name, cat, qty: 1, done: false, del: false });
+      const pid = product ? product[0] : uid();
+      if (!product) state.products[pid] = touch({ name, cat: selCat, sub: "", so: 99, del: false });
+      const p = state.products[pid];
+      state.list[pid] = touch({ name: p.name, cat: p.cat, sub: p.sub, qty, done: false, del: false });
     } else {
-      state.list[uid()] = touch({ name, cat, qty: 1, done: false, del: false });
+      const p = product ? product[1] : null;
+      state.list[uid()] = touch({ name, cat: p ? p.cat : selCat, sub: p ? p.sub : "", qty, done: false, del: false });
     }
     $("#add-name").value = "";
+    $("#add-qty").value = "1";
     $("#add-std").checked = false;
     commit();
   });
@@ -183,10 +295,13 @@
     ev.preventDefault();
     const name = $("#new-name").value.trim();
     if (!name) return;
-    const exists = live(state.products).some(([, p]) => p.name.toLowerCase() === name.toLowerCase());
-    if (exists) return;
-    state.products[uid()] = touch({ name, cat: $("#new-cat").value || OTHER, del: false });
+    const lower = name.toLowerCase();
+    if (live(state.products).some(([, p]) => p.name.toLowerCase() === lower)) return;
+    const cat = $("#new-cat").value || OTHER;
+    const sub = $("#new-sub").value.trim();
+    state.products[uid()] = touch({ name, cat, sub, so: soFor(cat, sub), del: false });
     $("#new-name").value = "";
+    $("#new-sub").value = "";
     commit();
   });
 
@@ -210,16 +325,26 @@
     if (act === "up" || act === "down") return moveCat(b.dataset.cat, act === "up" ? -1 : 1);
     const row = b.closest(".row");
     const pid = row && row.dataset.id;
+    if (!pid) return;
     if (act === "pick") pickProduct(pid);
+    if (act === "qminus") bumpQty(pid, -1);
+    if (act === "qplus") bumpQty(pid, 1);
     if (act === "delprod" && state.products[pid]) { touch(state.products[pid]).del = true; commit(); }
   });
 
   $("#catalog").addEventListener("change", (ev) => {
-    const sel = ev.target.closest("select[data-setcat]");
-    if (!sel) return;
-    const p = state.products[sel.dataset.id];
+    const t = ev.target;
+    const p = t.dataset && state.products[t.dataset.id];
     if (!p) return;
-    p.cat = sel.value;
+    if (t.matches("select[data-setcat]")) {
+      p.cat = t.value;
+      p.so = soFor(p.cat, p.sub, t.dataset.id);
+    } else if (t.matches("input[data-setsub]")) {
+      p.sub = t.value.trim();
+      p.so = soFor(p.cat, p.sub, t.dataset.id);
+    } else {
+      return;
+    }
     touch(p);
     commit();
   });
@@ -262,12 +387,13 @@
     setStatus("busy", "synchronisiere …");
     try {
       const remote = await EinkaufSync.read();
-      const merged = remote.data ? merge(state, remote.data) : state;
+      const merged = remote.data ? migrate(merge(state, remote.data)) : state;
       const changed = !remote.data || canon(merged) !== canon(remote.data);
       state = merged;
       persist();
       render();
       if (changed) await EinkaufSync.write(remote.id, merged);
+      $("#signin").classList.add("hidden");
       setStatus("ok", "synchron " + clock());
     } catch (err) {
       setStatus("err", "Sync-Fehler: " + err.message);

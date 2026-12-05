@@ -54,3 +54,15 @@ details.manage { margin-top: 18px; }
 details.manage summary { padding: 12px 14px; background: #e8ebe4; border-radius: 10px; cursor: pointer; font-weight: 600; }
 details.manage #manage-catalog { margin-top: 8px; }
 .row.edit .namein { flex: 1 1 100%; font-weight: 600; font-size: 15px; }
+#sheet { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+#sheet.hidden { display: none; }
+.sheet-box { background: #fff; width: 100%; max-width: 560px; border-radius: 16px 16px 0 0; padding: 16px; }
+.sheet-box h3 { margin: 0 0 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chip { background: #e8ebe4; color: var(--ink); padding: 8px 12px; border-radius: 999px; }
+.chip.sel { background: var(--g); color: #fff; }
+.sheet-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.sheet-actions .primary { flex: 1; }
+.sheet-actions .cancel { background: #e8ebe4; color: var(--ink); }
+.opt { color: var(--mut); font-weight: 400; }
+.row.edit .optin { flex: 1 1 200px; min-width: 0; }

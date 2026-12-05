@@ -49,6 +49,17 @@
   const OTHER = "c" + (SEED.length - 1);
   const cmp = (a, b) => String(a).localeCompare(String(b), "de");
 
+  // Startwerte für Varianten (Gruppen; Optionen innerhalb einer Gruppe mit Komma getrennt)
+  const SEED_OPTS = {
+    "Champignons": [["weiß", "braun"]],
+    "Äpfel": [["Elstar", "Braeburn", "Pink Lady", "Gala", "Boskoop", "Granny Smith"]],
+    "Kartoffeln": [["festkochend", "vorwiegend festkochend", "mehligkochend"], ["groß", "klein"]],
+    "Paprika": [["rot", "gelb", "grün", "orange"]],
+    "Zwiebeln": [["rot", "weiß", "gelb"]],
+    "Joghurt": [["natur", "Vanille", "Erdbeere", "Pfirsich"]],
+    "Pizza": [["Margherita", "Salami", "Hawaii", "Funghi"]],
+  };
+
   // ---------- Wörterbuch: erkennt Gruppe und Gang anhand des Artikelnamens ----------
   // Schlüssel sind kleingeschrieben und ohne Umlaute. Singular und Plural werden zusätzlich erkannt.
   const THES = [
@@ -101,7 +112,7 @@
       s.cats["c" + ci] = { name, order: ci, u: 0 };
       subs.forEach(([sub, items], si) => {
         items.forEach((item) => {
-          s.products["p" + n++] = { name: item, cat: "c" + ci, sub, so: si, u: 0, del: false };
+          s.products["p" + n++] = { name: item, cat: "c" + ci, sub, so: si, opts: SEED_OPTS[item] || [], u: 0, del: false };
         });
       });
     });
@@ -120,6 +131,7 @@
         p.so = same ? m.so : 99;
       }
       if (p.so === undefined) p.so = 99;
+      if (p.opts === undefined) p.opts = SEED_OPTS[p.name] || [];
     }
     return s;
   }
@@ -147,8 +159,9 @@
   const clock = () => new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   const canon = (o) => JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v)
     ? Object.keys(v).sort().reduce((r, key) => { r[key] = v[key]; return r; }, {}) : v));
-  const onList = (pid) => { const e = state.list[pid]; return !!(e && !e.del && !e.done); };
-  const qtyOf = (pid) => (onList(pid) ? state.list[pid].qty : (pending[pid] || 1));
+  const entriesOf = (pid) => live(state.list).filter(([k, e]) => !e.done && (e.pid || k) === pid);
+  const onList = (pid) => entriesOf(pid).length > 0;
+  const qtyOf = (pid) => (onList(pid) ? entriesOf(pid)[0][1].qty : (pending[pid] || 1));
 
   // Gang zu einer bekannten Gruppe finden (Groß-/Kleinschreibung egal)
   function catOfSub(sub, exceptPid) {
@@ -208,7 +221,7 @@
     return `
       <div class="row${v.done ? " done" : ""}" data-id="${id}">
         <button class="check" data-act="toggle" aria-label="Erledigt">${v.done ? "✓" : ""}</button>
-        <span class="name">${esc(v.name)}</span>
+        <span class="name">${esc(v.name)}${v.opt ? ` <span class="opt">(${esc(v.opt)})</span>` : ""}</span>
         <span class="qty"><button data-act="minus" aria-label="Weniger">−</button><b>${v.qty}</b><button data-act="plus" aria-label="Mehr">+</button></span>
         <button class="del" data-act="remove" aria-label="Entfernen">✕</button>
       </div>`;
@@ -216,7 +229,7 @@
 
   function renderList() {
     const rows = live(state.list).map(([id, e]) => {
-      const p = state.products[id];
+      const p = state.products[e.pid || id];
       return { id, e, cat: p ? p.cat : e.cat, sub: p ? p.sub : (e.sub || ""), so: p ? p.so : 99 };
     });
     let html = "";
@@ -247,6 +260,7 @@
       <input type="text" class="namein" data-setname data-id="${pid}" value="${esc(p.name)}" aria-label="Name">
       <select data-setcat data-id="${pid}" aria-label="Gang">${catOptions(p.cat)}</select>
       <input type="text" class="subin" list="subs" data-setsub data-id="${pid}" value="${esc(p.sub || "")}" placeholder="Gruppe" aria-label="Gruppe">
+      <input type="text" class="optin" data-setopts data-id="${pid}" value="${esc(optsText(p))}" placeholder="Varianten, z. B. weiß, braun" aria-label="Varianten">
       <button class="del" data-act="delprod" aria-label="Löschen">✕</button></div>`;
   }
 
@@ -276,6 +290,76 @@
   function renderPick() { $("#catalog").innerHTML = catalogHtml("pick"); }
   function renderManage() { $("#manage-catalog").innerHTML = catalogHtml("manage"); }
 
+  // ---------- Varianten ----------
+  const parseOpts = (text) => String(text).split(";")
+    .map((g) => g.split(",").map((v) => v.trim()).filter(Boolean))
+    .filter((g) => g.length);
+  const optsText = (p) => (p.opts || []).map((g) => g.join(", ")).join("; ");
+
+  let sheetCtx = null;
+  function openSheet(pid, qty) {
+    if (!state.products[pid]) return;
+    sheetCtx = { pid, qty: qty || 1, sel: (state.products[pid].opts || []).map(() => "") };
+    drawSheet();
+    $("#sheet").classList.remove("hidden");
+  }
+
+  function drawSheet() {
+    const p = state.products[sheetCtx.pid];
+    const groups = p.opts || [];
+    $("#sheet").innerHTML = `<div class="sheet-box">
+      <h3>${esc(p.name)}</h3>
+      ${groups.map((g, gi) => `<div class="chips">${g.map((v) => `<button class="chip${sheetCtx.sel[gi] === v ? " sel" : ""}" data-g="${gi}" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div>`).join("")}
+      <div class="sheet-actions">
+        <span class="qty"><button data-q="-1" aria-label="Weniger">−</button><b>${sheetCtx.qty}</b><button data-q="1" aria-label="Mehr">+</button></span>
+        <button class="primary" data-ok>Auf die Liste</button>
+        <button class="cancel" data-cancel>Abbrechen</button>
+      </div>
+    </div>`;
+  }
+
+  function closeSheet() {
+    sheetCtx = null;
+    $("#sheet").classList.add("hidden");
+    $("#sheet").innerHTML = "";
+  }
+
+  $("#sheet").addEventListener("click", (ev) => {
+    if (!sheetCtx) return;
+    if (ev.target.id === "sheet") return closeSheet();
+    const chip = ev.target.closest("[data-v]");
+    if (chip) {
+      const gi = Number(chip.dataset.g);
+      sheetCtx.sel[gi] = sheetCtx.sel[gi] === chip.dataset.v ? "" : chip.dataset.v;
+      return drawSheet();
+    }
+    const qb = ev.target.closest("[data-q]");
+    if (qb) {
+      sheetCtx.qty = Math.max(1, sheetCtx.qty + Number(qb.dataset.q));
+      return drawSheet();
+    }
+    if (ev.target.closest("[data-ok]")) {
+      const opt = sheetCtx.sel.filter(Boolean).join(", ");
+      addVariant(sheetCtx.pid, opt, sheetCtx.qty);
+      return closeSheet();
+    }
+    if (ev.target.closest("[data-cancel]")) closeSheet();
+  });
+
+  // Fügt einen Artikel mit einer bestimmten Variante hinzu; gleiche Variante wird zusammengezählt.
+  function addVariant(pid, opt, qty) {
+    const p = state.products[pid];
+    if (!p) return;
+    const hit = entriesOf(pid).find(([, e]) => (e.opt || "") === opt);
+    if (hit) {
+      hit[1].qty += qty;
+      touch(hit[1]);
+    } else {
+      state.list[uid()] = touch({ pid, name: p.name, cat: p.cat, sub: p.sub, opt, qty, done: false, del: false });
+    }
+    commit();
+  }
+
   // ---------- Aktionen ----------
   function listAct(id, act) {
     const e = state.list[id];
@@ -292,17 +376,18 @@
     const p = state.products[pid];
     if (!p) return;
     if (onList(pid)) {
-      touch(state.list[pid]).del = true;
-    } else {
-      state.list[pid] = touch({ name: p.name, cat: p.cat, sub: p.sub, qty: pending[pid] || 1, done: false, del: false });
-      delete pending[pid];
+      for (const [, e] of entriesOf(pid)) touch(e).del = true;
+      return commit();
     }
-    commit();
+    const qty = pending[pid] || 1;
+    delete pending[pid];
+    if (p.opts && p.opts.length) return openSheet(pid, qty);
+    addVariant(pid, "", qty);
   }
 
   function bumpQty(pid, d) {
     if (onList(pid)) {
-      const e = state.list[pid];
+      const e = entriesOf(pid)[0][1];
       e.qty = Math.max(1, e.qty + d);
       touch(e);
       commit();
@@ -346,6 +431,12 @@
     const lower = name.toLowerCase();
     const dup = live(state.list).find(([, v]) => !v.done && v.name.toLowerCase() === lower);
     const product = live(state.products).find(([, p]) => p.name.toLowerCase() === lower);
+    if (product && product[1].opts && product[1].opts.length) {
+      openSheet(product[0], qty);
+      $("#add-name").value = "";
+      $("#add-qty").value = "1";
+      return;
+    }
     const s = product ? null : suggest(name);
     if (dup) {
       dup[1].qty += qty;
@@ -431,6 +522,8 @@
       if (!name) { t.value = p.name; return; }
       p.name = name;
       if (state.list[t.dataset.id]) touch(state.list[t.dataset.id]).name = name;
+    } else if (t.matches("input[data-setopts]")) {
+      p.opts = parseOpts(t.value);
     } else if (t.matches("select[data-setcat]")) {
       p.cat = t.value;
       p.so = soFor(p.cat, p.sub, t.dataset.id);

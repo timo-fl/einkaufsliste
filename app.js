@@ -243,7 +243,8 @@
   }
 
   function editRow(pid, p) {
-    return `<div class="row edit" data-id="${pid}"><span class="name">${esc(p.name)}</span>
+    return `<div class="row edit" data-id="${pid}">
+      <input type="text" class="namein" data-setname data-id="${pid}" value="${esc(p.name)}" aria-label="Name">
       <select data-setcat data-id="${pid}" aria-label="Gang">${catOptions(p.cat)}</select>
       <input type="text" class="subin" list="subs" data-setsub data-id="${pid}" value="${esc(p.sub || "")}" placeholder="Gruppe" aria-label="Gruppe">
       <button class="del" data-act="delprod" aria-label="Löschen">✕</button></div>`;
@@ -425,7 +426,12 @@
     const t = ev.target;
     const p = t.dataset && state.products[t.dataset.id];
     if (!p) return;
-    if (t.matches("select[data-setcat]")) {
+    if (t.matches("input[data-setname]")) {
+      const name = t.value.trim();
+      if (!name) { t.value = p.name; return; }
+      p.name = name;
+      if (state.list[t.dataset.id]) touch(state.list[t.dataset.id]).name = name;
+    } else if (t.matches("select[data-setcat]")) {
       p.cat = t.value;
       p.so = soFor(p.cat, p.sub, t.dataset.id);
     } else if (t.matches("input[data-setsub]")) {

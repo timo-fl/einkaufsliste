@@ -265,7 +265,7 @@
       <select data-setcat data-id="${pid}" aria-label="Gang">${catOptions(p.cat)}</select>
       <input type="text" class="subin" list="subs" data-setsub data-id="${pid}" value="${esc(p.sub || "")}" placeholder="Gruppe" aria-label="Gruppe">
       <input type="text" class="optin" data-setopts data-id="${pid}" value="${esc(optsText(p))}" placeholder="Varianten, z. B. weiß, braun" aria-label="Varianten">
-      <input type="text" class="notein" data-setnote data-id="${pid}" value="${esc(p.note || "")}" placeholder="Hinweis, z. B. alles außer Litschi" aria-label="Hinweis">
+      <input type="text" class="notein" data-setnote data-id="${pid}" value="${esc(p.note || "")}" placeholder="Hinweis" aria-label="Hinweis" aria-label="Hinweis">
       <button class="del" data-act="delprod" aria-label="Löschen">✕</button></div>`;
   }
 
@@ -322,7 +322,7 @@
     const groups = p.opts || [];
     $("#sheet").innerHTML = `<div class="sheet-box">
       <h3>${esc(p.name)}</h3>
-      <input type="text" id="sheet-note" class="sheetnote" value="${esc(sheetCtx.note)}" placeholder="Hinweis, z. B. alles außer Litschi" autocomplete="off">
+      <input type="text" id="sheet-note" class="sheetnote" value="${esc(sheetCtx.note)}" aria-label="Hinweis" autocomplete="off">
       ${groups.map((g, gi) => `<div class="chips">${g.map((v) => `<button class="chip${sheetCtx.sel[gi] === v ? " sel" : ""}" data-g="${gi}" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div>`).join("")}
       <div class="sheet-actions">
         <span class="qty"><button data-q="-1" aria-label="Weniger">−</button><b>${sheetCtx.qty}</b><button data-q="1" aria-label="Mehr">+</button></span>

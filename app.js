@@ -14,7 +14,7 @@
       ["Gebäck", ["Brötchen", "Croissants", "Laugenbrezeln", "Wraps"]],
     ]],
     ["Kühlregal", [
-      ["Milch & Milchersatz", ["Milch", "Hafermilch", "Sahne", "Joghurt", "Quark"]],
+      ["Milch & Co", ["Milch", "Hafermilch", "Sahne", "Joghurt", "Quark"]],
       ["Käse", ["Gouda", "Mozzarella", "Frischkäse"]],
       ["Aufschnitt", ["Schinken", "Aufschnitt"]],
       ["Eier & Butter", ["Eier", "Butter"]],
@@ -69,7 +69,7 @@
     ["Obst & Gemüse", "Kräuter", "petersilie basilikum schnittlauch dill minze koriander rosmarin thymian"],
     ["Brot & Backwaren", "Brot", "brot vollkornbrot toast mischbrot baguette roggenbrot"],
     ["Brot & Backwaren", "Gebäck", "brotchen croissant laugenbrezel brezel wrap tortilla fladenbrot muffin"],
-    ["Kühlregal", "Milch & Milchersatz", "milch hafermilch sojamilch mandelmilch sahne schmand joghurt quark kefir buttermilch"],
+    ["Kühlregal", "Milch & Co", "milch hafermilch sojamilch mandelmilch sahne schmand joghurt quark kefir buttermilch"],
     ["Kühlregal", "Käse", "kase gouda emmentaler mozzarella feta parmesan frischkase camembert brie cheddar gorgonzola"],
     ["Kühlregal", "Aufschnitt", "schinken aufschnitt salami wurst bresaola"],
     ["Kühlregal", "Eier & Butter", "ei eier butter margarine"],
@@ -119,11 +119,15 @@
     return s;
   }
 
+  // Umbenennungen von Gruppen, werden beim Laden auf alle Artikel angewendet.
+  const SUB_RENAMES = { "Milch & Milchersatz": "Milch & Co" };
+
   // Ältere Stände ohne Gruppen bekommen die Gruppe aus der Startliste.
   function migrate(s) {
     const seed = {};
     Object.values(seedState().products).forEach((p) => { seed[p.name.toLowerCase()] = p; });
     for (const p of Object.values(s.products)) {
+      if (SUB_RENAMES[p.sub]) p.sub = SUB_RENAMES[p.sub];
       if (p.sub === undefined) {
         const m = seed[p.name.toLowerCase()];
         const same = m && m.cat === p.cat;

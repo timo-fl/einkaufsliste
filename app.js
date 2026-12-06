@@ -460,7 +460,7 @@
         state.products[pid] = touch({ name, cat, sub, so: soFor(cat, sub), del: false });
       }
       const p = state.products[pid];
-      state.list[pid] = touch({ name: p.name, cat: p.cat, sub: p.sub, qty, done: false, del: false });
+      addVariant(pid, "", qty);
     } else {
       const cat = s ? s.cat : ($("#add-cat").value || OTHER);
       state.list[uid()] = touch({ name, cat, sub: s ? s.sub : "", qty, done: false, del: false });
@@ -504,9 +504,7 @@
     const cat = catOfSub(sub) || (s ? s.cat : null) || $("#new-cat").value || OTHER;
     const pid = uid();
     state.products[pid] = touch({ name, cat, sub, so: soFor(cat, sub), opts: [], del: false });
-    if ($("#new-list").checked) {
-      state.list[uid()] = touch({ pid, name, cat, sub, opt: "", qty: 1, done: false, del: false });
-    }
+    if ($("#new-list").checked) addVariant(pid, "", 1);
     $("#new-name").value = "";
     $("#new-sub").value = "";
     $("#new-list").checked = false;

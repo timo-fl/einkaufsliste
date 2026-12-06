@@ -66,3 +66,6 @@ details.manage #manage-catalog { margin-top: 8px; }
 .sheet-actions .cancel { background: #e8ebe4; color: var(--ink); }
 .opt { color: var(--mut); font-weight: 400; }
 .row.edit .optin { flex: 1 1 200px; min-width: 0; }
+.note { display: block; font-size: 12px; color: var(--mut); font-weight: 400; white-space: normal; }
+.sheetnote, .notein { width: 100%; }
+.row.edit .notein { flex: 1 1 100%; }

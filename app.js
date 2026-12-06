@@ -221,7 +221,7 @@
     return `
       <div class="row${v.done ? " done" : ""}" data-id="${id}">
         <button class="check" data-act="toggle" aria-label="Erledigt">${v.done ? "✓" : ""}</button>
-        <span class="name">${esc(v.name)}${v.opt ? ` <span class="opt">(${esc(v.opt)})</span>` : ""}</span>
+        <span class="name">${esc(v.name)}${v.opt ? ` <span class="opt">(${esc(v.opt)})</span>` : ""}${v.note ? `<small class="note">${esc(v.note)}</small>` : ""}</span>
         <span class="qty"><button data-act="minus" aria-label="Weniger">−</button><b>${v.qty}</b><button data-act="plus" aria-label="Mehr">+</button></span>
         <button class="del" data-act="remove" aria-label="Entfernen">✕</button>
       </div>`;
@@ -261,6 +261,7 @@
       <select data-setcat data-id="${pid}" aria-label="Gang">${catOptions(p.cat)}</select>
       <input type="text" class="subin" list="subs" data-setsub data-id="${pid}" value="${esc(p.sub || "")}" placeholder="Gruppe" aria-label="Gruppe">
       <input type="text" class="optin" data-setopts data-id="${pid}" value="${esc(optsText(p))}" placeholder="Varianten, z. B. weiß, braun" aria-label="Varianten">
+      <input type="text" class="notein" data-setnote data-id="${pid}" value="${esc(p.note || "")}" placeholder="Hinweis, z. B. alles außer Litschi" aria-label="Hinweis">
       <button class="del" data-act="delprod" aria-label="Löschen">✕</button></div>`;
   }
 
@@ -302,10 +303,12 @@
     return live(state.products).find(([, p]) => stem(p.name) === st) || null;
   }
 
+  const needsSheet = (p) => !!((p.opts && p.opts.length) || p.note);
+
   let sheetCtx = null;
   function openSheet(pid, qty) {
     if (!state.products[pid]) return;
-    sheetCtx = { pid, qty: qty || 1, sel: (state.products[pid].opts || []).map(() => "") };
+    sheetCtx = { pid, qty: qty || 1, note: state.products[pid].note || "", sel: (state.products[pid].opts || []).map(() => "") };
     drawSheet();
     $("#sheet").classList.remove("hidden");
   }
@@ -315,6 +318,7 @@
     const groups = p.opts || [];
     $("#sheet").innerHTML = `<div class="sheet-box">
       <h3>${esc(p.name)}</h3>
+      <input type="text" id="sheet-note" class="sheetnote" value="${esc(sheetCtx.note)}" placeholder="Hinweis, z. B. alles außer Litschi" autocomplete="off">
       ${groups.map((g, gi) => `<div class="chips">${g.map((v) => `<button class="chip${sheetCtx.sel[gi] === v ? " sel" : ""}" data-g="${gi}" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div>`).join("")}
       <div class="sheet-actions">
         <span class="qty"><button data-q="-1" aria-label="Weniger">−</button><b>${sheetCtx.qty}</b><button data-q="1" aria-label="Mehr">+</button></span>
@@ -329,6 +333,10 @@
     $("#sheet").classList.add("hidden");
     $("#sheet").innerHTML = "";
   }
+
+  $("#sheet").addEventListener("input", (ev) => {
+    if (sheetCtx && ev.target.id === "sheet-note") sheetCtx.note = ev.target.value;
+  });
 
   $("#sheet").addEventListener("click", (ev) => {
     if (!sheetCtx) return;
@@ -346,22 +354,23 @@
     }
     if (ev.target.closest("[data-ok]")) {
       const opt = sheetCtx.sel.filter(Boolean).join(", ");
-      addVariant(sheetCtx.pid, opt, sheetCtx.qty);
+      addVariant(sheetCtx.pid, opt, sheetCtx.qty, sheetCtx.note.trim());
       return closeSheet();
     }
     if (ev.target.closest("[data-cancel]")) closeSheet();
   });
 
-  // Fügt einen Artikel mit einer bestimmten Variante hinzu; gleiche Variante wird zusammengezählt.
-  function addVariant(pid, opt, qty) {
+  // Fügt einen Artikel mit Variante und Hinweis hinzu; gleiche Kombination wird zusammengezählt.
+  function addVariant(pid, opt, qty, note) {
     const p = state.products[pid];
     if (!p) return;
-    const hit = entriesOf(pid).find(([, e]) => (e.opt || "") === opt);
+    const n = note === undefined || note === null ? (p.note || "") : note;
+    const hit = entriesOf(pid).find(([, e]) => (e.opt || "") === opt && (e.note || "") === n);
     if (hit) {
       hit[1].qty += qty;
       touch(hit[1]);
     } else {
-      state.list[uid()] = touch({ pid, name: p.name, cat: p.cat, sub: p.sub, opt, qty, done: false, del: false });
+      state.list[uid()] = touch({ pid, name: p.name, cat: p.cat, sub: p.sub, opt, note: n, qty, done: false, del: false });
     }
     commit();
   }
@@ -387,7 +396,7 @@
     }
     const qty = pending[pid] || 1;
     delete pending[pid];
-    if (p.opts && p.opts.length) return openSheet(pid, qty);
+    if (needsSheet(p)) return openSheet(pid, qty);
     addVariant(pid, "", qty);
   }
 
@@ -441,7 +450,7 @@
       const sim = similarProduct(name);
       if (sim && window.confirm(`Meinst du „${sim[1].name}“?`)) product = sim;
     }
-    if (product && product[1].opts && product[1].opts.length) {
+    if (product && needsSheet(product[1])) {
       openSheet(product[0], qty);
       $("#add-name").value = "";
       $("#add-qty").value = "1";
@@ -537,6 +546,8 @@
       if (!name) { t.value = p.name; return; }
       p.name = name;
       if (state.list[t.dataset.id]) touch(state.list[t.dataset.id]).name = name;
+    } else if (t.matches("input[data-setnote]")) {
+      p.note = t.value.trim();
     } else if (t.matches("input[data-setopts]")) {
       p.opts = parseOpts(t.value);
     } else if (t.matches("select[data-setcat]")) {

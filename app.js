@@ -296,6 +296,12 @@
     .filter((g) => g.length);
   const optsText = (p) => (p.opts || []).map((g) => g.join(", ")).join("; ");
 
+  const stem = (s) => norm(s).replace(/(en|er|e|n|s)$/, "");
+  function similarProduct(name) {
+    const st = stem(name);
+    return live(state.products).find(([, p]) => stem(p.name) === st) || null;
+  }
+
   let sheetCtx = null;
   function openSheet(pid, qty) {
     if (!state.products[pid]) return;
@@ -430,7 +436,11 @@
     const qty = Math.max(1, parseInt($("#add-qty").value, 10) || 1);
     const lower = name.toLowerCase();
     const dup = live(state.list).find(([, v]) => !v.done && v.name.toLowerCase() === lower);
-    const product = live(state.products).find(([, p]) => p.name.toLowerCase() === lower);
+    let product = live(state.products).find(([, p]) => p.name.toLowerCase() === lower);
+    if (!product && $("#add-std").checked) {
+      const sim = similarProduct(name);
+      if (sim && window.confirm(`Meinst du „${sim[1].name}“?`)) product = sim;
+    }
     if (product && product[1].opts && product[1].opts.length) {
       openSheet(product[0], qty);
       $("#add-name").value = "";
@@ -486,13 +496,20 @@
     if (!name) return;
     const lower = name.toLowerCase();
     if (live(state.products).some(([, p]) => p.name.toLowerCase() === lower)) return;
+    const similar = similarProduct(name);
+    if (similar && !window.confirm(`Ähnlicher Artikel vorhanden: „${similar[1].name}“. Trotzdem neu anlegen?`)) return;
     const typed = $("#new-sub").value.trim();
     const s = typed ? null : suggest(name);
     const sub = typed || (s ? s.sub : "");
     const cat = catOfSub(sub) || (s ? s.cat : null) || $("#new-cat").value || OTHER;
-    state.products[uid()] = touch({ name, cat, sub, so: soFor(cat, sub), del: false });
+    const pid = uid();
+    state.products[pid] = touch({ name, cat, sub, so: soFor(cat, sub), opts: [], del: false });
+    if ($("#new-list").checked) {
+      state.list[uid()] = touch({ pid, name, cat, sub, opt: "", qty: 1, done: false, del: false });
+    }
     $("#new-name").value = "";
     $("#new-sub").value = "";
+    $("#new-list").checked = false;
     autoSub = "";
     commit();
   });

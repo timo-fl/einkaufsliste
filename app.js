@@ -293,12 +293,12 @@
 
   // Ein Katalog mit Gängen und Gruppen. mode "pick": Auswahl für die Liste (mit Suche). mode "manage": Bearbeiten.
   function catalogHtml(mode) {
-    const q = mode === "pick" ? query.trim().toLowerCase() : "";
+    const q = mode === "pick" ? norm(query.trim()) : "";
     const cats = sortedCats();
     let html = "";
     cats.forEach(([cid, cat], idx) => {
       const items = live(state.products)
-        .filter(([, p]) => p.cat === cid && (!q || p.name.toLowerCase().includes(q)))
+        .filter(([, p]) => p.cat === cid && (!q || norm(p.name).includes(q)))
         .sort((a, b) => a[1].so - b[1].so || cmp(a[1].sub, b[1].sub) || cmp(a[1].name, b[1].name));
       if (!items.length && mode === "pick") return;
       const move = mode === "manage"

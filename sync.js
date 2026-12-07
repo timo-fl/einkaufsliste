@@ -7,6 +7,7 @@
   const FILE_KEY = "einkauf.fileId";
   let tokenClient = null;
   let pending = null;
+  let inflight = null;
   let token = null; // { value, expires }
 
   try {
@@ -42,13 +43,21 @@
     return tokenClient;
   }
 
-  // interactive: zeigt bei Bedarf das Google-Anmeldefenster; sonst nur still erneuern
+  // interactive: zeigt bei Bedarf das Google-Anmeldefenster; sonst nur still erneuern.
+  // Gleichzeitige Anfragen teilen sich eine Antwort; hängt Google, gibt es nach 20 Sekunden einen Fehler.
   function requestToken(interactive) {
-    return new Promise((resolve, reject) => {
+    if (pending && pending.promise) return pending.promise;
+    const promise = new Promise((resolve, reject) => {
       if (!gisReady()) return reject(new Error("Google-Anmeldung nicht geladen"));
-      pending = { resolve, reject };
+      const me = { resolve, reject };
+      pending = me;
+      setTimeout(() => {
+        if (pending === me) { pending = null; reject(new Error("Zeitüberschreitung bei der Anmeldung")); }
+      }, 20000);
       getClient().requestAccessToken({ prompt: interactive ? "" : "none" });
     });
+    if (pending) pending.promise = promise;
+    return promise;
   }
 
   async function api(url, opts = {}) {
@@ -107,9 +116,14 @@
     enabled,
     isConnected: () => !!(token && token.expires > Date.now()),
     connect: () => requestToken(true),
-    async silentConnect() {
-      for (let i = 0; i < 50 && !gisReady(); i++) await new Promise((r) => setTimeout(r, 200));
-      try { await requestToken(false); return true; } catch (e) { return false; }
+    silentConnect() {
+      if (!inflight) {
+        inflight = (async () => {
+          for (let i = 0; i < 50 && !gisReady(); i++) await new Promise((r) => setTimeout(r, 200));
+          try { await requestToken(false); return true; } catch (e) { return false; }
+        })().finally(() => { inflight = null; });
+      }
+      return inflight;
     },
     read,
     write,

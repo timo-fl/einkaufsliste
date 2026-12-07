@@ -111,7 +111,8 @@
       s.cats["c" + ci] = { name, order: ci, u: 0 };
       subs.forEach(([sub, items], si) => {
         items.forEach((item) => {
-          s.products["p" + n++] = { name: item, cat: "c" + ci, sub, so: si, opts: SEED_OPTS[item] || [], u: 0, del: false };
+          const id = "s-" + norm(item).replace(/[^a-z0-9]+/g, "-");
+          s.products[id] = { name: item, cat: "c" + ci, sub, so: si, opts: SEED_OPTS[item] || [], u: 0, del: false };
         });
       });
     });
@@ -128,6 +129,23 @@
   function migrate(s) {
     const once = (s.mig || 0) < MIGRATION;
     if (!s.lists) s.lists = { main: { name: "Wocheneinkauf", u: 0 } };
+    const groups = {};
+    for (const [id, p] of Object.entries(s.products)) {
+      if (p.del) continue;
+      const key = norm(p.name).replace(/[^a-z0-9]+/g, "");
+      (groups[key] = groups[key] || []).push([id, p]);
+    }
+    for (const items of Object.values(groups)) {
+      if (items.length < 2) continue;
+      items.sort((a, b) => ((b[1].u || 0) - (a[1].u || 0)) || (a[0] < b[0] ? -1 : 1));
+      const keep = items[0][0];
+      const maxU = Math.max(...items.map(([, p]) => p.u || 0));
+      for (const [id, p] of items.slice(1)) {
+        p.del = true;
+        p.u = maxU + 1;
+        for (const [k, e] of Object.entries(s.list || {})) if ((e.pid || k) === id) e.pid = keep;
+      }
+    }
     for (const e of Object.values(s.list || {})) if (!e.lid) e.lid = "main";
     const seed = {};
     Object.values(seedState().products).forEach((p) => { seed[p.name.toLowerCase()] = p; });
@@ -653,10 +671,13 @@
   async function syncNow() {
     if (!EinkaufSync.enabled()) return;
     if (!EinkaufSync.isConnected()) {
-      setStatus("off", "nicht verbunden");
-      $("#signin").classList.remove("hidden");
-      return;
+      if (!(await EinkaufSync.silentConnect())) {
+        setStatus("off", "nicht verbunden");
+        $("#signin").classList.remove("hidden");
+        return;
+      }
     }
+    $("#signin").classList.add("hidden");
     if (busy) { again = true; return; }
     busy = true;
     setStatus("busy", "synchronisiere …");

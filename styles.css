@@ -71,3 +71,5 @@ details.manage #manage-catalog { margin-top: 8px; }
 .row.edit .notein { flex: 1 1 100%; }
 .cat-btn { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; background: #fff; color: var(--g); border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-size: 15px; font-weight: 700; text-align: left; }
 .cat-btn .cnt { color: var(--mut); font-weight: 400; }
+.freitext { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.freitext .hint { font-size: 13px; color: var(--mut); margin: 0 0 8px; }

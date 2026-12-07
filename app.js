@@ -168,6 +168,10 @@
 
   let state = load();
   let query = "";
+  // Welche Gänge im Standard-Tab aufgeklappt sind (nur auf diesem Gerät gespeichert)
+  let openCats;
+  try { openCats = new Set(JSON.parse(localStorage.getItem("einkauf.openCats") || "[]")); }
+  catch (e) { openCats = new Set(); }
   const pending = {}; // Menge im Standard-Tab, bevor ein Artikel auf die Liste kommt (nur auf diesem Gerät)
 
   // ---------- Hilfsfunktionen ----------
@@ -300,7 +304,13 @@
       const move = mode === "manage"
         ? `<span class="move"><button data-act="up" data-cat="${cid}"${idx === 0 ? " disabled" : ""}>▲</button> <button data-act="down" data-cat="${cid}"${idx === cats.length - 1 ? " disabled" : ""}>▼</button></span>`
         : "";
-      html += `<div class="cathead"><h2>${esc(cat.name)}</h2>${move}</div>`;
+      if (mode === "pick") {
+        const open = !!q || openCats.has(cid);
+        html += `<button class="cat-btn" data-act="togglecat" data-cat="${cid}" aria-expanded="${open}">${open ? "▾" : "▸"} ${esc(cat.name)} <span class="cnt">(${items.length})</span></button>`;
+        if (!open) return;
+      } else {
+        html += `<div class="cathead"><h2>${esc(cat.name)}</h2>${move}</div>`;
+      }
       let last = null;
       for (const [pid, p] of items) {
         if (p.sub !== last) { if (p.sub) html += `<div class="sub">${esc(p.sub)}</div>`; last = p.sub; }
@@ -450,6 +460,12 @@
     if (!b || b.disabled) return;
     const act = b.dataset.act;
     if (act === "up" || act === "down") return moveCat(b.dataset.cat, act === "up" ? -1 : 1);
+    if (act === "togglecat") {
+      const id = b.dataset.cat;
+      if (openCats.has(id)) openCats.delete(id); else openCats.add(id);
+      localStorage.setItem("einkauf.openCats", JSON.stringify([...openCats]));
+      return renderPick();
+    }
     const row = b.closest(".row");
     const pid = row && row.dataset.id;
     if (!pid) return;

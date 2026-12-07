@@ -447,98 +447,15 @@
       touch(hit[1]);
     } else {
       state.list[uid()] = touch({ pid, name: p.name, cat: p.cat, sub: p.sub, opt, note: n, qty, done: false, del: false, lid: activeList });
-      Sound.plop();
     }
     commit();
   }
-
-  // ---------- Töne (werden im Browser erzeugt, keine Dateien nötig) ----------
-  const Sound = (() => {
-    let ctx = null;
-    let on = localStorage.getItem("einkauf.sound") !== "0";
-    const ac = () => {
-      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === "suspended") ctx.resume();
-      return ctx;
-    };
-    const env = (g, t, a, d, peak) => {
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(peak, t + a);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
-    };
-    const noiseBuf = (c, dur) => {
-      const len = Math.floor(c.sampleRate * dur);
-      const b = c.createBuffer(1, len, c.sampleRate);
-      const d = b.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      return b;
-    };
-    const plop = () => {
-      const c = ac(), t = c.currentTime;
-      const o = c.createOscillator(), g = c.createGain();
-      o.type = "sine";
-      o.frequency.setValueAtTime(520, t);
-      o.frequency.exponentialRampToValueAtTime(190, t + 0.12);
-      env(g, t, 0.008, 0.16, 0.22);
-      o.connect(g).connect(c.destination);
-      o.start(t); o.stop(t + 0.2);
-    };
-    const katsching = () => {
-      const c = ac(), t = c.currentTime;
-      [1760, 2637, 3520].forEach((f, i) => {
-        const o = c.createOscillator(), g = c.createGain();
-        o.type = "triangle";
-        o.frequency.value = f;
-        env(g, t + i * 0.01, 0.003, 0.5 - i * 0.12, 0.1 / (i + 1));
-        o.connect(g).connect(c.destination);
-        o.start(t); o.stop(t + 0.7);
-      });
-      const n = c.createBufferSource();
-      n.buffer = noiseBuf(c, 0.03);
-      const f = c.createBiquadFilter();
-      f.type = "highpass"; f.frequency.value = 3000;
-      const g = c.createGain();
-      g.gain.value = 0.25;
-      n.connect(f).connect(g).connect(c.destination);
-      n.start(t + 0.12);
-    };
-    const crumple = () => {
-      const c = ac(), t = c.currentTime;
-      for (let i = 0; i < 6; i++) {
-        const dur = 0.05;
-        const n = c.createBufferSource();
-        n.buffer = noiseBuf(c, dur);
-        const f = c.createBiquadFilter();
-        f.type = "bandpass"; f.frequency.value = 1800 + Math.random() * 2400; f.Q.value = 0.8;
-        const g = c.createGain();
-        const s = t + i * 0.06 + Math.random() * 0.02;
-        env(g, s, 0.005, dur, 0.4);
-        n.connect(f).connect(g).connect(c.destination);
-        n.start(s); n.stop(s + dur + 0.01);
-      }
-    };
-    const safe = (fn) => () => { if (!on) return; try { fn(); } catch (e) {} };
-    return {
-      plop: safe(plop),
-      katsching: safe(katsching),
-      crumple: safe(crumple),
-      toggle() {
-        on = !on;
-        localStorage.setItem("einkauf.sound", on ? "1" : "0");
-        return on;
-      },
-      get on() { return on; },
-    };
-  })();
 
   // ---------- Aktionen ----------
   function listAct(id, act) {
     const e = state.list[id];
     if (!e) return;
-    if (act === "toggle") {
-      e.done = !e.done;
-      if (e.done) Sound.katsching();
-    }
+    if (act === "toggle") e.done = !e.done;
     if (act === "plus") e.qty += 1;
     if (act === "minus") e.qty = Math.max(1, e.qty - 1);
     if (act === "remove") e.del = true;
@@ -623,7 +540,6 @@
       const s = suggest(name);
       state.list[uid()] = touch({ name, cat: s ? s.cat : OTHER, sub: s ? s.sub : "", qty: 1, done: false, del: false, lid: activeList });
     }
-    Sound.plop();
     freeEl.value = "";
     localStorage.removeItem("einkauf.draft");
     growFree();
@@ -672,11 +588,9 @@
   });
 
   $("#clear-done").addEventListener("click", () => {
-    let n = 0;
     for (const e of Object.values(state.list)) {
-      if (!e.del && e.done && (e.lid || "main") === activeList) { touch(e).del = true; n++; }
+      if (!e.del && e.done && (e.lid || "main") === activeList) touch(e).del = true;
     }
-    if (n) Sound.crumple();
     commit();
   });
 
@@ -788,12 +702,6 @@
     window.addEventListener("online", syncNow);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
   }
-
-  const soundBtn = $("#sound");
-  soundBtn.textContent = Sound.on ? "🔊" : "🔇";
-  soundBtn.addEventListener("click", () => {
-    soundBtn.textContent = Sound.toggle() ? "🔊" : "🔇";
-  });
 
   init();
 })();

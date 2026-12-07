@@ -104,4 +104,3 @@ button.secondary, .qty button, .pick, .move button, .chip, details.manage summar
 .lchip.active { background: var(--g); color: #fff; }
 .lchip.add { background: transparent; border: 1px dashed var(--mut); color: var(--mut); }
 .lchip.ghost { background: transparent; color: var(--mut); padding: 8px 10px; }
-.iconbtn { background: none; color: #fff; padding: 4px 6px; font-size: 18px; }

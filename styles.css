@@ -99,3 +99,8 @@ button.secondary, .qty button, .pick, .move button, .chip, details.manage summar
 .sheet-box { background: var(--card); }
 .sheet-actions .cancel { background: var(--soft); color: var(--ink); }
 .empty { color: var(--mut); }
+#listbar { display: flex; gap: 6px; overflow-x: auto; margin: 4px 0 6px; padding-bottom: 4px; }
+.lchip { white-space: nowrap; background: var(--soft); color: var(--ink); padding: 8px 14px; border-radius: 999px; font-size: 14px; }
+.lchip.active { background: var(--g); color: #fff; }
+.lchip.add { background: transparent; border: 1px dashed var(--mut); color: var(--mut); }
+.lchip.ghost { background: transparent; color: var(--mut); padding: 8px 10px; }

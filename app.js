@@ -105,7 +105,7 @@
   }
 
   function seedState() {
-    const s = { v: 2, mig: MIGRATION, cats: {}, products: {}, list: {} };
+    const s = { v: 2, mig: MIGRATION, cats: {}, products: {}, list: {}, lists: { main: { name: "Wocheneinkauf", u: 0 } } };
     let n = 0;
     SEED.forEach(([name, subs], ci) => {
       s.cats["c" + ci] = { name, order: ci, u: 0 };
@@ -127,6 +127,8 @@
   // Ältere Stände ohne Gruppen bekommen die Gruppe aus der Startliste.
   function migrate(s) {
     const once = (s.mig || 0) < MIGRATION;
+    if (!s.lists) s.lists = { main: { name: "Wocheneinkauf", u: 0 } };
+    for (const e of Object.values(s.list || {})) if (!e.lid) e.lid = "main";
     const seed = {};
     Object.values(seedState().products).forEach((p) => { seed[p.name.toLowerCase()] = p; });
     for (const p of Object.values(s.products)) {
@@ -168,6 +170,8 @@
 
   let state = load();
   let query = "";
+  // Aktive Liste (nur auf diesem Gerät gemerkt)
+  let activeList = localStorage.getItem("einkauf.activeList") || "main";
   // Welche Gänge im Standard-Tab aufgeklappt sind (nur auf diesem Gerät gespeichert)
   let openCats;
   try { openCats = new Set(JSON.parse(localStorage.getItem("einkauf.openCats") || "[]")); }
@@ -185,7 +189,7 @@
   const clock = () => new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   const canon = (o) => JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v)
     ? Object.keys(v).sort().reduce((r, key) => { r[key] = v[key]; return r; }, {}) : v));
-  const entriesOf = (pid) => live(state.list).filter(([k, e]) => !e.done && (e.pid || k) === pid);
+  const entriesOf = (pid) => live(state.list).filter(([k, e]) => !e.done && (e.pid || k) === pid && (e.lid || "main") === activeList);
   const onList = (pid) => entriesOf(pid).length > 0;
   const qtyOf = (pid) => (onList(pid) ? entriesOf(pid)[0][1].qty : (pending[pid] || 1));
 
@@ -217,7 +221,7 @@
     }
     return out;
   }
-  const merge = (a, b) => ({ v: 2, mig: Math.max(a.mig || 0, b.mig || 0), cats: mergeMap(a.cats, b.cats), products: mergeMap(a.products, b.products), list: mergeMap(a.list, b.list) });
+  const merge = (a, b) => ({ v: 2, mig: Math.max(a.mig || 0, b.mig || 0), cats: mergeMap(a.cats, b.cats), products: mergeMap(a.products, b.products), list: mergeMap(a.list, b.list), lists: mergeMap(a.lists, b.lists) });
 
   // ---------- Speichern & Anzeigen ----------
   function persist() { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -229,6 +233,7 @@
   }
 
   function render() {
+    renderLists();
     renderList();
     renderPick();
     renderManage();
@@ -236,6 +241,46 @@
     const fill = (el) => { const cur = el.value || OTHER; el.innerHTML = catOptions(cur); el.value = cur; };
     fill($("#new-cat"));
   }
+
+  function renderLists() {
+    const lists = live(state.lists).sort((a, b) => (a[0] === "main" ? -1 : b[0] === "main" ? 1 : cmp(a[1].name, b[1].name)));
+    let html = lists.map(([id, l]) => `<button class="lchip${id === activeList ? " active" : ""}" data-list="${id}">${esc(l.name)}</button>`).join("");
+    html += `<button class="lchip add" data-newlist>+ Liste</button>`;
+    if (activeList !== "main") html += `<button class="lchip ghost" data-renamelist aria-label="Umbenennen">✎</button><button class="lchip ghost" data-dellist aria-label="Liste löschen">✕</button>`;
+    $("#listbar").innerHTML = html;
+  }
+
+  function setList(id) {
+    activeList = id;
+    localStorage.setItem("einkauf.activeList", id);
+    commit();
+  }
+
+  $("#listbar").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.list) return setList(b.dataset.list);
+    if ("newlist" in b.dataset) {
+      const name = (window.prompt("Name der neuen Liste, z. B. Weihnachten") || "").trim();
+      if (!name) return;
+      const id = uid();
+      state.lists[id] = touch({ name, del: false });
+      return setList(id);
+    }
+    if ("renamelist" in b.dataset) {
+      const name = (window.prompt("Neuer Name", state.lists[activeList].name) || "").trim();
+      if (!name) return;
+      state.lists[activeList].name = name;
+      touch(state.lists[activeList]);
+      return commit();
+    }
+    if ("dellist" in b.dataset) {
+      if (!window.confirm(`Liste „${state.lists[activeList].name}“ und alle Artikel darauf löschen?`)) return;
+      for (const e of Object.values(state.list)) if ((e.lid || "main") === activeList) touch(e).del = true;
+      touch(state.lists[activeList]).del = true;
+      return setList("main");
+    }
+  });
 
   function renderSubs() {
     const subs = [...new Set(live(state.products).map(([, p]) => p.sub).filter(Boolean))].sort(cmp);
@@ -253,7 +298,7 @@
   }
 
   function renderList() {
-    const rows = live(state.list).map(([id, e]) => {
+    const rows = live(state.list).filter(([, e]) => (e.lid || "main") === activeList).map(([id, e]) => {
       const p = state.products[e.pid || id];
       return { id, e, cat: p ? p.cat : e.cat, sub: p ? p.sub : (e.sub || ""), so: p ? p.so : 99 };
     });
@@ -401,7 +446,7 @@
       hit[1].qty += qty;
       touch(hit[1]);
     } else {
-      state.list[uid()] = touch({ pid, name: p.name, cat: p.cat, sub: p.sub, opt, note: n, qty, done: false, del: false });
+      state.list[uid()] = touch({ pid, name: p.name, cat: p.cat, sub: p.sub, opt, note: n, qty, done: false, del: false, lid: activeList });
     }
     commit();
   }
@@ -488,12 +533,12 @@
     if (!lines.length) return;
     for (const name of lines) {
       const lower = name.toLowerCase();
-      const dup = live(state.list).find(([, v]) => !v.done && v.name.toLowerCase() === lower);
+      const dup = live(state.list).find(([, v]) => !v.done && (v.lid || "main") === activeList && v.name.toLowerCase() === lower);
       if (dup) { dup[1].qty += 1; touch(dup[1]); continue; }
       const product = live(state.products).find(([, p]) => p.name.toLowerCase() === lower);
       if (product) { addVariant(product[0], "", 1); continue; }
       const s = suggest(name);
-      state.list[uid()] = touch({ name, cat: s ? s.cat : OTHER, sub: s ? s.sub : "", qty: 1, done: false, del: false });
+      state.list[uid()] = touch({ name, cat: s ? s.cat : OTHER, sub: s ? s.sub : "", qty: 1, done: false, del: false, lid: activeList });
     }
     freeEl.value = "";
     localStorage.removeItem("einkauf.draft");
@@ -544,7 +589,7 @@
 
   $("#clear-done").addEventListener("click", () => {
     for (const e of Object.values(state.list)) {
-      if (!e.del && e.done) touch(e).del = true;
+      if (!e.del && e.done && (e.lid || "main") === activeList) touch(e).del = true;
     }
     commit();
   });
@@ -635,6 +680,7 @@
   }
 
   function init() {
+    if (!state.lists[activeList] || state.lists[activeList].del) activeList = "main";
     render();
     persist();
     if (!EinkaufSync.enabled()) {

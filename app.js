@@ -10,14 +10,12 @@
       ["Kräuter", ["Petersilie"]],
     ]],
     ["Brot & Backwaren", [
-      ["Brot", ["Vollkornbrot", "Toastbrot"]],
-      ["Gebäck", ["Brötchen", "Croissants", "Laugenbrezeln", "Wraps"]],
+      ["Brot & Gebäck", ["Vollkornbrot", "Toastbrot", "Brötchen", "Croissants", "Laugenbrezeln", "Wraps"]],
     ]],
     ["Kühlregal", [
-      ["Milch & Co", ["Milch", "Hafermilch", "Sahne", "Joghurt", "Quark"]],
+      ["Milch & Co", ["Milch", "Hafermilch", "Sahne", "Joghurt", "Quark", "Butter"]],
       ["Käse", ["Gouda", "Mozzarella", "Frischkäse"]],
       ["Aufschnitt", ["Schinken", "Aufschnitt"]],
-      ["Eier & Butter", ["Eier", "Butter"]],
       ["Dips & Tofu", ["Hummus", "Tofu"]],
     ]],
     ["Tiefkühl", [
@@ -33,7 +31,7 @@
     ["Nudeln, Reis & Konserven", [
       ["Nudeln & Reis", ["Nudeln", "Reis", "Linsen"]],
       ["Konserven", ["Dosentomaten", "Kidneybohnen", "Mais (Dose)"]],
-      ["Backen", ["Mehl", "Zucker", "Backpulver", "Semmelbrösel", "Haferflocken"]],
+      ["Backen", ["Mehl", "Zucker", "Backpulver", "Semmelbrösel", "Haferflocken", "Eier"]],
     ]],
     ["Öl, Gewürze & Saucen", [
       ["Öle & Essig", ["Olivenöl", "Sonnenblumenöl", "Essig"]],
@@ -42,7 +40,7 @@
     ]],
     ["Frühstück & Süßes", [
       ["Frühstück", ["Müsli", "Marmelade", "Honig", "Nutella"]],
-      ["Snacks", ["Kekse", "Schokolade", "Chips", "Nüsse"]],
+      ["Knabbern & Naschi", ["Kekse", "Schokolade", "Chips", "Nüsse"]],
     ]],
     ["Sonstiges", []],
   ];
@@ -67,12 +65,13 @@
     ["Obst & Gemüse", "Gemüse", "tomate gurke paprika zucchini mohre mohren karotte salat champignon pilz kartoffel brokkoli blumenkohl kohl kohlrabi lauch aubergine radieschen"],
     ["Obst & Gemüse", "Zwiebeln & Co", "zwiebel knoblauch ingwer schalotte lauchzwiebel"],
     ["Obst & Gemüse", "Kräuter", "petersilie basilikum schnittlauch dill minze koriander rosmarin thymian"],
-    ["Brot & Backwaren", "Brot", "brot vollkornbrot toast mischbrot baguette roggenbrot"],
-    ["Brot & Backwaren", "Gebäck", "brotchen croissant laugenbrezel brezel wrap tortilla fladenbrot muffin"],
+    ["Brot & Backwaren", "Brot & Gebäck", "brot vollkornbrot toast mischbrot baguette roggenbrot"],
+    ["Brot & Backwaren", "Brot & Gebäck", "brotchen croissant laugenbrezel brezel wrap tortilla fladenbrot muffin"],
     ["Kühlregal", "Milch & Co", "milch hafermilch sojamilch mandelmilch sahne schmand joghurt quark kefir buttermilch"],
     ["Kühlregal", "Käse", "kase gouda emmentaler mozzarella feta parmesan frischkase camembert brie cheddar gorgonzola"],
     ["Kühlregal", "Aufschnitt", "schinken aufschnitt salami wurst bresaola"],
-    ["Kühlregal", "Eier & Butter", "ei eier butter margarine"],
+    ["Kühlregal", "Milch & Co", "butter margarine"],
+    ["Nudeln, Reis & Konserven", "Backen", "ei eier"],
     ["Kühlregal", "Dips & Tofu", "hummus tofu dip guacamole"],
     ["Tiefkühl", "Gemüse", "erbse spinat"],
     ["Tiefkühl", "Fertiges", "pommes pizza lasagne"],
@@ -87,7 +86,7 @@
     ["Öl, Gewürze & Saucen", "Gewürze", "salz pfeffer paprikapulver curry zimt oregano muskat kreuzkummel chili"],
     ["Öl, Gewürze & Saucen", "Saucen", "ketchup senf sojasauce pesto gemusebruhe bruhe mayo mayonnaise sriracha"],
     ["Frühstück & Süßes", "Frühstück", "musli marmelade honig nutella aufstrich"],
-    ["Frühstück & Süßes", "Snacks", "keks kekse schokolade chips nuss nusse gummibarchen"],
+    ["Frühstück & Süßes", "Knabbern & Naschi", "keks kekse schokolade chips nuss nusse gummibarchen"],
   ];
   const norm = (s) => String(s).toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss");
   const WORDS = new Map();
@@ -106,7 +105,7 @@
   }
 
   function seedState() {
-    const s = { v: 2, cats: {}, products: {}, list: {} };
+    const s = { v: 2, mig: MIGRATION, cats: {}, products: {}, list: {} };
     let n = 0;
     SEED.forEach(([name, subs], ci) => {
       s.cats["c" + ci] = { name, order: ci, u: 0 };
@@ -120,14 +119,32 @@
   }
 
   // Umbenennungen von Gruppen, werden beim Laden auf alle Artikel angewendet.
-  const SUB_RENAMES = { "Milch & Milchersatz": "Milch & Co" };
+  const SUB_RENAMES = { "Milch & Milchersatz": "Milch & Co", "Brot": "Brot & Gebäck", "Gebäck": "Brot & Gebäck", "Snacks": "Knabbern & Naschi" };
+  // Einzelne Artikel, die in eine andere Gruppe wandern: Artikelname -> [Gang, Gruppe]
+  const MOVE_BY_NAME = { "Eier": ["Nudeln, Reis & Konserven", "Backen"], "Butter": ["Kühlregal", "Milch & Co"] };
+  const MIGRATION = 2;
 
   // Ältere Stände ohne Gruppen bekommen die Gruppe aus der Startliste.
   function migrate(s) {
+    const once = (s.mig || 0) < MIGRATION;
     const seed = {};
     Object.values(seedState().products).forEach((p) => { seed[p.name.toLowerCase()] = p; });
     for (const p of Object.values(s.products)) {
-      if (SUB_RENAMES[p.sub]) p.sub = SUB_RENAMES[p.sub];
+      if (once && SUB_RENAMES[p.sub]) {
+        p.sub = SUB_RENAMES[p.sub];
+        const peer = Object.values(s.products).find((q) => q !== p && !q.del && q.cat === p.cat && q.sub === p.sub);
+        if (peer) p.so = peer.so;
+        p.u = Date.now();
+      }
+      if (once && MOVE_BY_NAME[p.name]) {
+        const [catName, sub] = MOVE_BY_NAME[p.name];
+        const cid = "c" + SEED.findIndex(([n]) => n === catName);
+        const peer = Object.values(s.products).find((q) => q !== p && !q.del && q.cat === cid && q.sub === sub);
+        p.cat = cid;
+        p.sub = sub;
+        p.so = peer ? peer.so : 99;
+        p.u = Date.now();
+      }
       if (p.sub === undefined) {
         const m = seed[p.name.toLowerCase()];
         const same = m && m.cat === p.cat;
@@ -137,6 +154,7 @@
       if (p.so === undefined) p.so = 99;
       if (p.opts === undefined) p.opts = SEED_OPTS[p.name] || [];
     }
+    s.mig = MIGRATION;
     return s;
   }
 
@@ -195,7 +213,7 @@
     }
     return out;
   }
-  const merge = (a, b) => ({ v: 2, cats: mergeMap(a.cats, b.cats), products: mergeMap(a.products, b.products), list: mergeMap(a.list, b.list) });
+  const merge = (a, b) => ({ v: 2, mig: Math.max(a.mig || 0, b.mig || 0), cats: mergeMap(a.cats, b.cats), products: mergeMap(a.products, b.products), list: mergeMap(a.list, b.list) });
 
   // ---------- Speichern & Anzeigen ----------
   function persist() { localStorage.setItem(KEY, JSON.stringify(state)); }

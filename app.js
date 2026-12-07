@@ -234,7 +234,6 @@
     renderManage();
     renderSubs();
     const fill = (el) => { const cur = el.value || OTHER; el.innerHTML = catOptions(cur); el.value = cur; };
-    fill($("#add-cat"));
     fill($("#new-cat"));
   }
 
@@ -476,45 +475,29 @@
   }
 
   // ---------- Formulare ----------
-  $("#add-form").addEventListener("submit", (ev) => {
-    ev.preventDefault();
-    const name = $("#add-name").value.trim();
-    if (!name) return;
-    const qty = Math.max(1, parseInt($("#add-qty").value, 10) || 1);
-    const lower = name.toLowerCase();
-    const dup = live(state.list).find(([, v]) => !v.done && v.name.toLowerCase() === lower);
-    let product = live(state.products).find(([, p]) => p.name.toLowerCase() === lower);
-    if (!product && $("#add-std").checked) {
-      const sim = similarProduct(name);
-      if (sim && window.confirm(`Meinst du „${sim[1].name}“?`)) product = sim;
+  // Freitext: jede Zeile wird ein Artikel auf der Liste (Menge 1, Gang und Gruppe werden erkannt)
+  const freeEl = $("#free-text");
+  freeEl.value = localStorage.getItem("einkauf.draft") || "";
+  const growFree = () => { freeEl.style.height = "auto"; freeEl.style.height = freeEl.scrollHeight + 2 + "px"; };
+  freeEl.addEventListener("input", () => {
+    localStorage.setItem("einkauf.draft", freeEl.value);
+    growFree();
+  });
+  $("#free-add").addEventListener("click", () => {
+    const lines = freeEl.value.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return;
+    for (const name of lines) {
+      const lower = name.toLowerCase();
+      const dup = live(state.list).find(([, v]) => !v.done && v.name.toLowerCase() === lower);
+      if (dup) { dup[1].qty += 1; touch(dup[1]); continue; }
+      const product = live(state.products).find(([, p]) => p.name.toLowerCase() === lower);
+      if (product) { addVariant(product[0], "", 1); continue; }
+      const s = suggest(name);
+      state.list[uid()] = touch({ name, cat: s ? s.cat : OTHER, sub: s ? s.sub : "", qty: 1, done: false, del: false });
     }
-    if (product && needsSheet(product[1])) {
-      openSheet(product[0], qty);
-      $("#add-name").value = "";
-      $("#add-qty").value = "1";
-      return;
-    }
-    const s = product ? null : suggest(name);
-    if (dup) {
-      dup[1].qty += qty;
-      touch(dup[1]);
-    } else if ($("#add-std").checked || product) {
-      // Bekannter Standardartikel: immer denselben Eintrag nutzen, damit nichts doppelt auf der Liste landet.
-      const pid = product ? product[0] : uid();
-      if (!product) {
-        const cat = s ? s.cat : ($("#add-cat").value || OTHER);
-        const sub = s ? s.sub : "";
-        state.products[pid] = touch({ name, cat, sub, so: soFor(cat, sub), del: false });
-      }
-      const p = state.products[pid];
-      addVariant(pid, "", qty);
-    } else {
-      const cat = s ? s.cat : ($("#add-cat").value || OTHER);
-      state.list[uid()] = touch({ name, cat, sub: s ? s.sub : "", qty, done: false, del: false });
-    }
-    $("#add-name").value = "";
-    $("#add-qty").value = "1";
-    $("#add-std").checked = false;
+    freeEl.value = "";
+    localStorage.removeItem("einkauf.draft");
+    growFree();
     commit();
   });
 

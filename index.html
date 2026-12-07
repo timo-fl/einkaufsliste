@@ -21,14 +21,8 @@
     <div id="list"></div>
     <button id="clear-done" class="secondary">Erledigte entfernen</button>
     <div class="freitext">
-      <p class="hint">Freitext: einmalige Artikel, die nicht im Standard landen</p>
-      <form id="add-form" class="add">
-      <input type="text" id="add-name" placeholder="Artikel hinzufügen …" autocomplete="off" required>
-      <input type="number" id="add-qty" value="1" min="1" inputmode="numeric" class="qty-in" aria-label="Menge">
-      <select id="add-cat"></select>
-      <label class="std"><input type="checkbox" id="add-std"> Standard</label>
-      <button type="submit">+</button>
-    </form>
+      <textarea id="free-text" rows="2" placeholder="Einfach tippen, eine Zeile pro Artikel …" aria-label="Freitext"></textarea>
+      <button id="free-add" class="secondary">Auf die Liste</button>
     </div>
   </section>
   <section id="view-std" class="hidden">

@@ -73,3 +73,5 @@ details.manage #manage-catalog { margin-top: 8px; }
 .cat-btn .cnt { color: var(--mut); font-weight: 400; }
 .freitext { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
 .freitext .hint { font-size: 13px; color: var(--mut); margin: 0 0 8px; }
+#free-text { width: 100%; min-height: 64px; resize: none; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); overflow: hidden; }
+#free-add { width: 100%; margin-top: 8px; }

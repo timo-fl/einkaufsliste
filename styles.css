@@ -104,3 +104,7 @@ button.secondary, .qty button, .pick, .move button, .chip, details.manage summar
 .lchip.active { background: var(--g); color: #fff; }
 .lchip.add { background: transparent; border: 1px dashed var(--mut); color: var(--mut); }
 .lchip.ghost { background: transparent; color: var(--mut); padding: 8px 10px; }
+#offline { background: #b3261e; color: #fff; padding: 10px 14px; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+#offline button { background: #fff; color: #b3261e; padding: 6px 12px; }
+.status.pending::before { color: #ffcc80; }
+#status { cursor: pointer; }

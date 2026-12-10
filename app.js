@@ -244,9 +244,23 @@
   // ---------- Speichern & Anzeigen ----------
   function persist() { localStorage.setItem(KEY, JSON.stringify(state)); }
 
+  function showOffline(show) { $("#offline").classList.toggle("hidden", !show); }
+
+  // Zeigt sofort, ob eine Änderung noch nicht gesendet werden kann.
+  function markPending() {
+    if (!EinkaufSync.enabled()) return;
+    if (!EinkaufSync.isConnected()) {
+      setStatus("err", "nicht verbunden · nur hier gespeichert");
+      showOffline(true);
+    } else {
+      setStatus("pending", "Änderung wird gesendet …");
+    }
+  }
+
   function commit() {
     persist();
     render();
+    markPending();
     scheduleSync();
   }
 
@@ -672,12 +686,14 @@
     if (!EinkaufSync.enabled()) return;
     if (!EinkaufSync.isConnected()) {
       if (!(await EinkaufSync.silentConnect())) {
-        setStatus("off", "nicht verbunden");
+        setStatus("err", "nicht verbunden · nur hier gespeichert");
         $("#signin").classList.remove("hidden");
+        showOffline(true);
         return;
       }
     }
     $("#signin").classList.add("hidden");
+    showOffline(false);
     if (busy) { again = true; return; }
     busy = true;
     setStatus("busy", "synchronisiere …");
@@ -723,6 +739,15 @@
     window.addEventListener("online", syncNow);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
   }
+
+  $("#offline-btn").addEventListener("click", () => $("#signin").click());
+  $("#status").addEventListener("click", () => {
+    if (!EinkaufSync.enabled()) return;
+    if (EinkaufSync.isConnected()) return syncNow();
+    EinkaufSync.connect()
+      .then(() => { showOffline(false); $("#signin").classList.add("hidden"); syncNow(); })
+      .catch((err) => setStatus("err", err.message));
+  });
 
   init();
 })();

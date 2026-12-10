@@ -723,8 +723,9 @@
     if (!EinkaufSync.enabled()) {
       setStatus("off", "nur lokal (keine Client-ID)");
     } else {
-      setStatus("off", "nicht verbunden");
+      setStatus("err", "nicht verbunden · nur hier gespeichert");
       $("#signin").classList.remove("hidden");
+      showOffline(true);
     }
     $("#signin").addEventListener("click", () => {
       EinkaufSync.connect()

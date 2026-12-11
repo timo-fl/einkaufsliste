@@ -8,19 +8,22 @@
   const key = () => localStorage.getItem(KEY_STORE) || "";
   const isConnected = () => !!key();
 
-  async function call(method, body) {
-    const u = url() + "?key=" + encodeURIComponent(key());
-    const res = await fetch(u, method === "POST"
-      ? { method: "POST", headers: { "Content-Type": "text/plain" }, body }
-      : { method: "GET" });
-    if (!res.ok) throw new Error("Server-Fehler " + res.status);
-    return res.text();
+  // Lesen über eine Script-Einbindung (kein CORS nötig), Schreiben ohne Antwortprüfung.
+  function jsonp(params) {
+    return new Promise((resolve, reject) => {
+      const cb = "eink" + Date.now() + Math.floor(Math.random() * 1e6);
+      const s = document.createElement("script");
+      const timer = setTimeout(() => { cleanup(); reject(new Error("Zeitüberschreitung")); }, 15000);
+      function cleanup() { clearTimeout(timer); delete window[cb]; s.remove(); }
+      window[cb] = (data) => { cleanup(); resolve(data); };
+      s.onerror = () => { cleanup(); reject(new Error("Server nicht erreichbar")); };
+      s.src = url() + "?" + new URLSearchParams({ ...params, key: key(), callback: cb }).toString();
+      document.head.appendChild(s);
+    });
   }
 
   async function read() {
-    const text = await call("GET");
-    let data = null;
-    try { data = JSON.parse(text); } catch (e) {}
+    const data = await jsonp({});
     if (data && data.error === "forbidden") {
       localStorage.removeItem(KEY_STORE);
       throw new Error("Schlüssel falsch");
@@ -30,10 +33,12 @@
   }
 
   async function write(_id, data) {
-    const text = await call("POST", JSON.stringify(data));
-    let j = null;
-    try { j = JSON.parse(text); } catch (e) {}
-    if (j && j.error) throw new Error(j.error === "forbidden" ? "Schlüssel falsch" : j.error);
+    await fetch(url() + "?key=" + encodeURIComponent(key()), {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify(data),
+    });
     return "script";
   }
 

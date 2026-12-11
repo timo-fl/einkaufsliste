@@ -27,9 +27,14 @@ function getFile_() {
 }
 
 function doGet(e) {
-  if (!checkKey_(e.parameter.key)) return json_({ error: "forbidden" });
-  const text = getFile_().getBlob().getDataAsString() || "{}";
-  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+  const cb = e.parameter.callback;
+  const body = checkKey_(e.parameter.key)
+    ? (getFile_().getBlob().getDataAsString() || "{}")
+    : JSON.stringify({ error: "forbidden" });
+  if (cb && /^[A-Za-z0-9_]+$/.test(cb)) {
+    return ContentService.createTextOutput(cb + "(" + body + ");").setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {

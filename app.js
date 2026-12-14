@@ -738,7 +738,14 @@
     setInterval(() => { if (!document.hidden) syncNow(); }, 30000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNow(); });
     window.addEventListener("online", syncNow);
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+    if ("serviceWorker" in navigator) {
+      // Nach einem Update einmal neu laden, damit die neue Version sofort läuft.
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!reloaded) { reloaded = true; location.reload(); }
+      });
+      navigator.serviceWorker.register("sw.js").then((reg) => reg.update()).catch(() => {});
+    }
   }
 
   $("#offline-btn").addEventListener("click", () => $("#signin").click());

@@ -5,8 +5,7 @@
   const SEED = [
     ["Obst & Gemüse", [
       ["Obst", ["Bananen", "Äpfel", "Zitronen", "Avocado", "Beeren"]],
-      ["Gemüse", ["Tomaten", "Gurken", "Paprika", "Zucchini", "Möhren", "Salat", "Champignons", "Kartoffeln"]],
-      ["Zwiebeln & Co", ["Zwiebeln", "Knoblauch", "Ingwer"]],
+      ["Gemüse", ["Tomaten", "Gurken", "Paprika", "Zucchini", "Möhren", "Salat", "Champignons", "Kartoffeln", "Zwiebeln", "Knoblauch", "Ingwer"]],
       ["Kräuter", ["Petersilie"]],
     ]],
     ["Brot & Backwaren", [
@@ -19,9 +18,7 @@
       ["Dips & Tofu", ["Hummus", "Tofu"]],
     ]],
     ["Tiefkühl", [
-      ["Gemüse", ["Erbsen", "Gemüse-Mix", "Spinat"]],
-      ["Fertiges", ["Pommes", "Pizza"]],
-      ["Eis & Beeren", ["Eis", "Beeren (TK)"]],
+      ["", ["Erbsen", "Gemüse-Mix", "Spinat", "Pommes", "Pizza", "Eis", "Beeren (TK)", "Kroketten"]],
     ]],
     ["Getränke", [
       ["Wasser & Saft", ["Mineralwasser", "Saft", "Cola"]],
@@ -63,7 +60,7 @@
   const THES = [
     ["Obst & Gemüse", "Obst", "apfel banane birne zitrone limette orange mandarine clementine avocado beere erdbeere himbeere heidelbeere kirsche traube weintraube pflaume pfirsich mango ananas kiwi melone nektarine granatapfel"],
     ["Obst & Gemüse", "Gemüse", "tomate gurke paprika zucchini mohre mohren karotte salat champignon pilz kartoffel brokkoli blumenkohl kohl kohlrabi lauch aubergine radieschen"],
-    ["Obst & Gemüse", "Zwiebeln & Co", "zwiebel knoblauch ingwer schalotte lauchzwiebel"],
+    ["Obst & Gemüse", "Gemüse", "zwiebel knoblauch ingwer schalotte lauchzwiebel"],
     ["Obst & Gemüse", "Kräuter", "petersilie basilikum schnittlauch dill minze koriander rosmarin thymian"],
     ["Brot & Backwaren", "Brot & Gebäck", "brot vollkornbrot toast mischbrot baguette roggenbrot"],
     ["Brot & Backwaren", "Brot & Gebäck", "brotchen croissant laugenbrezel brezel wrap tortilla fladenbrot muffin"],
@@ -73,12 +70,12 @@
     ["Kühlregal", "Milch & Co", "butter margarine"],
     ["Nudeln, Reis & Konserven", "Backen", "ei eier"],
     ["Kühlregal", "Dips & Tofu", "hummus tofu dip guacamole"],
-    ["Tiefkühl", "Gemüse", "erbse spinat"],
-    ["Tiefkühl", "Fertiges", "pommes pizza lasagne"],
-    ["Tiefkühl", "Eis & Beeren", "eis"],
+    ["Kühlregal", "", "antipasti blatterteig fraiche sourcreme streichbutter nurnberger lachs"],
+    ["Tiefkühl", "", "erbse spinat pommes pizza lasagne eis kroketten"],
     ["Getränke", "Wasser & Saft", "wasser mineralwasser saft orangensaft apfelsaft cola limonade sprudel schorle"],
     ["Getränke", "Heißgetränke", "kaffee tee kakao"],
     ["Getränke", "Alkohol", "bier wein sekt prosecco schnaps"],
+    ["Getränke", "", "weisswein rum ubersee mezzomix gluhwein"],
     ["Nudeln, Reis & Konserven", "Nudeln & Reis", "nudel spaghetti penne fusilli reis linse couscous bulgur"],
     ["Nudeln, Reis & Konserven", "Konserven", "dosentomate kidneybohne bohne mais tomatenmark kichererbse"],
     ["Nudeln, Reis & Konserven", "Backen", "mehl zucker backpulver hefe semmelbrosel haferflocken vanillezucker puderzucker"],
@@ -105,7 +102,7 @@
   }
 
   function seedState() {
-    const s = { v: 2, mig: MIGRATION, cats: {}, products: {}, list: {}, lists: { main: { name: "Wocheneinkauf", u: 0 } } };
+    const s = { v: 2, mig: MIG_LATEST, cats: {}, products: {}, list: {}, lists: { main: { name: "Wocheneinkauf", u: 0 } } };
     let n = 0;
     SEED.forEach(([name, subs], ci) => {
       s.cats["c" + ci] = { name, order: ci, u: 0 };
@@ -124,6 +121,7 @@
   // Einzelne Artikel, die in eine andere Gruppe wandern: Artikelname -> [Gang, Gruppe]
   const MOVE_BY_NAME = { "Eier": ["Nudeln, Reis & Konserven", "Backen"], "Butter": ["Kühlregal", "Milch & Co"] };
   const MIGRATION = 2;
+  const MIG_LATEST = 4;
 
   // Ältere Stände ohne Gruppen bekommen die Gruppe aus der Startliste.
   function migrate(s) {
@@ -174,7 +172,42 @@
       if (p.so === undefined) p.so = 99;
       if (p.opts === undefined) p.opts = SEED_OPTS[p.name] || [];
     }
-    s.mig = MIGRATION;
+    if ((s.mig || 0) < MIG_LATEST) {
+      const kz = (n) => norm(n).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+      const MOVES = {
+        antipasti: ["Kühlregal", ""], blatterteig: ["Kühlregal", ""], cremefraiche: ["Kühlregal", ""],
+        sourcreme: ["Kühlregal", ""], lachsfilets: ["Kühlregal", ""], nurnberger: ["Kühlregal", ""],
+        streichbutter: ["Kühlregal", ""], weisswein: ["Getränke", ""], rumubersee: ["Getränke", ""],
+        mezzomix: ["Getränke", ""], gluhwein: ["Getränke", ""], kroketten: ["Tiefkühl", ""], tkerbsen: ["Tiefkühl", ""],
+      };
+      const catId = (n) => "c" + SEED.findIndex(([x]) => x === n);
+      const peerSo = (cid, sub, self) => {
+        const q = Object.values(s.products).find((x) => x !== self && !x.del && x.cat === cid && x.sub === sub && x.so < 99);
+        return q ? q.so : null;
+      };
+      for (const p of Object.values(s.products)) {
+        const before = JSON.stringify([p.cat, p.sub]);
+        if (p.cat === catId("Obst & Gemüse") && p.sub === "Zwiebeln & Co") p.sub = "Gemüse";
+        if (p.cat === catId("Tiefkühl")) p.sub = "";
+        const mv = MOVES[kz(p.name)];
+        if (mv) { p.cat = catId(mv[0]); p.sub = mv[1]; }
+        if (JSON.stringify([p.cat, p.sub]) !== before) {
+          if (!p.sub) p.so = 99;
+          else { const ps = peerSo(p.cat, p.sub, p); if (ps !== null) p.so = ps; }
+          p.u = Date.now();
+        }
+      }
+      for (const [k, e] of Object.entries(s.list || {})) {
+        if (s.products[e.pid || k]) continue; // Katalog-Artikel: Gang kommt aus dem Katalog
+        const mv = MOVES[kz(e.name)];
+        if (mv) { e.cat = catId(mv[0]); e.sub = mv[1]; e.u = Date.now(); }
+        else if (e.cat === catId("Sonstiges")) {
+          const sg = suggest(e.name);
+          if (sg) { e.cat = sg.cat; e.sub = sg.sub; e.u = Date.now(); }
+        }
+      }
+    }
+    s.mig = MIG_LATEST;
     return s;
   }
 
